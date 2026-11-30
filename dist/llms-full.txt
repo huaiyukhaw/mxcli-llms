@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.34.0 @ 71b7612
-Generated: 2026-11-28T09:42:52Z
+Version:   mxcli v0.34.0 @ b8a764c
+Generated: 2026-11-30T10:56:34Z
 
 ---
 
@@ -8743,6 +8743,13 @@ would compute prints `@size(w, h)`, as does a `while true` loop-head merge or a
 size prints it as `@merge(x, y, w, h)`. Studio Pro draws merges at 90×60, so a
 flow from Studio Pro keeps its boxes when it is dropped and created again.
 
+An activity or a decision resized in Studio Pro prints `@size(w, h)` too —
+anything other than 120×60 for an activity or a `split type`, or 90×60 for a
+decision — and the
+same annotation gives a generated one its size. `CREATE OR MODIFY` resizes the
+stored box when the script states another `@size`; a statement without one
+keeps the box it is stored with, as one without `@position` keeps its place.
+
 Whether an annotation is needed is not guessed from the coordinates. `DESCRIBE`
 builds the flow again from its own output, exactly as `CREATE OR MODIFY` would
 (nothing is written), and every node that lands elsewhere keeps its annotation.
@@ -10618,6 +10625,17 @@ COLUMN col1 (DesktopWidth: 8, TabletWidth: 6, PhoneWidth: 12) { ... }
 ```
 
 Values are 1-12 (grid units), `AutoFill` or `AutoFit` (Studio Pro’s “Auto-fit content”). TabletWidth and PhoneWidth default to `AutoFill` when omitted.
+
+A column with no DesktopWidth takes an equal share of what the row’s stated
+widths leave of 12, as Studio Pro’s row presets do: one bare column is 12, two
+are 6 each, a bare column beside a 6 is 6. When there is no whole share (five
+bare columns, nothing left, or an `AutoFill` / `AutoFit` column in the row) it
+is `AutoFill`. Describe always prints the width it was written with.
+
+Before Mendix 11.12 mxbuild requires a row’s desktop widths to add up to 12
+(CE0535, with `AutoFill` and `AutoFit` counted as -1 and -2; measured on 11.6.6 —
+11.12.6 accepts any widths). `check` warns about such a row in a project below
+11.12 (MDL-GRID01).
 
 ### [Conditional Visibility](#conditional-visibility)
 
@@ -15925,22 +15943,21 @@ To try a style without committing it, pass `--style`:
 mxcli layout flows -p app.mpr --module Sales --style true-right-false-down --dry-run
 
 ```
-### [The style a flow was drawn in travels with it](#the-style-a-flow-was-drawn-in-travels-with-it)
+### [The style lives in the project, not in the flow](#the-style-lives-in-the-project-not-in-the-flow)
 
-A flow laid out in a style other than the default gets one line at the end of
-its documentation, which Studio Pro shows in the documentation pane:
+mxcli writes nothing about the style into a flow. `DESCRIBE` judges which
+positions are derived against the project’s style — the one `CREATE OR MODIFY`
+rebuilds the description in — so a describe → exec round trip is exact. A flow
+drawn in another style (in Studio Pro, with `--style`, or before the project
+changed its file) describes with the `@position` lines of the places that
+style chose, and executing that description puts them back.
 
-```
-@mxcli-layout: if-else=true-right-else-column
-
-```
-
-`DESCRIBE` and `CREATE OR MODIFY` use that line for that flow, whatever the
-project file says now. So a flow drawn in one style describes without `@position`
-noise after the project switches to another, and its description rebuilds the
-same geometry. Laying a flow out in the default style removes the line. If the
-line is deleted or unreadable, nothing breaks: `DESCRIBE` then prints the
-positions it can no longer derive, and a warning says why.
+Releases before ako/mxcli#2635 recorded a non-default style as an
+`@mxcli-layout: …` line at the end of the flow’s documentation. A flow that
+still carries one is read as before — described and rebuilt in the style it
+records — and the next write of that flow, or `mxcli layout flows`, removes the
+line. Deleting it in Studio Pro is also fine: the flow then describes with the
+positions the project style would not derive.
 
 ## [What changes](#what-changes)
 
@@ -15950,8 +15967,8 @@ nothing but layout changes:
 - positions and sizes of activities, events, splits, merges and loops;
 - positions of parameters and notes (a note keeps its size);
 - the connection sides and curves of sequence flows.
-- the `@mxcli-layout:` line in the flow’s documentation (above) — the rest of
-  the documentation is left byte for byte.
+- an `@mxcli-layout:` line an older release left in the flow’s documentation
+  (above) is removed — the rest of the documentation is left byte for byte.
 
 Element IDs, captions, expressions and every property MDL cannot express are
 left exactly as stored. That is also why this works on flows drawn in Studio
@@ -25075,7 +25092,14 @@ HEAD) and theirs revisions are checked out into temporary worktrees and the
 three projects’ .mpr files go to `mx merge` (resolved for the project’s
 Mendix version; MINE is never the working tree mid-merge — the engine
 chokes on the conflicted state); the engine writes its result into MINE and
-it is copied back, so the engine owns the `.mpr`:
+it is copied back, so the engine owns the `.mpr`. The engine must be the
+project’s own Mendix release: an mx of another version (an `mx` on PATH, or
+the only cached download), or one whose version cannot be told, is refused
+before it runs and the merge is aborted. An installed or cached mx of the
+project’s release is used before an `mx` on PATH. Install the matching one with
+`mxcli setup mxbuild --version <project version>`, which is the usual first
+step on a Linux container or CI runner; `--mxbuild-path` names an mx on
+purpose (the folder must hold one), and then a mismatch is only a warning:
 
 - what the engine auto-resolves is copied back, hash-checked, staged and
   committed as the normal two-parent merge commit, with the note attached.
@@ -35962,7 +35986,7 @@ Whether the agent is `Task` (single-turn) or `Chat` (multi-turn). Any other valu
 [`model: module.ModelName`](#model-modulemodelname)
 Qualified reference to the model document the agent uses.
 [`SelectedModel`](#selectedmodel)
-The id of the model the agent uses, one the Model document’s resource offers (e.g. `'eu.anthropic.claude-sonnet-5'`). Required in practice from Agent Editor 2.2: its import refuses an agent without one (“Model with name is referenced but could not be found for the Agent”), and that refusal stops the import of every agent document at startup. Studio Pro reports an agent with a `Model` and no selected model as AE018 (“Model version is required for an agent”), so for such an agent MDL-AGENT02 is an error and `exec` refuses it: `mxcli check` on a `create agent` without it, `check --references` and `exec` on a `create or modify` that leaves the agent without one. With no `Model` it is a warning. `mxcli lint` reports a stored agent without one (MPR014). Only the id is read at runtime; it is matched against `GenAICommons.DeployedModel.Model`. To list the ids, with the app running: `mxcli oql "select Model from MxGenAIConnector.MxCloudDeployedModel"` (reported to work in ako/mxcli#2031). `''` clears it.
+The id of the model the agent uses, one the Model document’s resource offers (e.g. `'eu.anthropic.claude-sonnet-5'`). Required in practice from Agent Editor 2.2: its import refuses an agent without one (“Model with name is referenced but could not be found for the Agent”), and that refusal stops the import of every agent document at startup. Studio Pro reports an agent with a `Model` and no selected model as AE018 (“Model version is required for an agent”), so for such an agent MDL-AGENT02 is an error and `exec` refuses it: `mxcli check` on a `create agent` without it, `check --references` and `exec` on a `create or modify` that leaves the agent without one. With no `Model` it is a warning. With a project, the verdict follows its AgentEditorCommons version (ako/mxcli#2294): before 1.3 nothing is reported (neither AE018 nor the import reads it), from 1.3 to 2.1 only the AE018 error for an agent with a `Model`, from 2.2 both. `mxcli lint` reports a stored agent without one (MPR014). Only the id is read at runtime; it is matched against `GenAICommons.DeployedModel.Model`. To list the ids, with the app running: `mxcli oql "select Model from MxGenAIConnector.MxCloudDeployedModel"` (reported to work in ako/mxcli#2031). `''` clears it.
 [`SelectedModelName`](#selectedmodelname)
 Optional. The display name Studio Pro stores next to the id (e.g. `'Anthropic Claude Sonnet 5'`); nothing at runtime reads it. Defaults to the id, or keeps the stored name while the id is unchanged.
 [`SystemPrompt`](#systemprompt)
@@ -45830,7 +45854,7 @@ import of every agent; Studio Pro reports AE018 "Model version is required for a
 ```
 
 **Severity:** an error, refusing `exec`, when the agent names a `Model` — Studio Pro’s AE018
-(ako/mxcli#2289). A warning when it has no `Model` at all.
+(ako/mxcli#2289). A warning when it has no `Model` at all. With a project, the verdict follows its AgentEditorCommons version (ako/mxcli#2294): before 1.3 nothing is reported (neither AE018 nor the import reads it), from 1.3 to 2.1 only the AE018 error for an agent with a `Model`, from 2.2 both.
 
 **Cause:** Agent Editor 2.2+ (AgentEditorCommons `AgentFromModel_Validate`) requires the
 agent’s `selectedModel` id and retrieves the deployed model by it. mxbuild does not read agent

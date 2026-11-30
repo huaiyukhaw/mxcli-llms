@@ -1,3 +1,7 @@
+## 2026-11-30 -- mxcli v0.34.0 @ b8a764c
+- +43 / -19 lines
+- Sections changed: [Annotations](#annotations-1), [Choosing a layout style](#choosing-a-layout-style), [Merging branches: `mxcli git merge`](#merging-branches-mxcli-git-merge), [Parameters](#parameters-61), [What changes](#what-changes), [Widget Properties](#widget-properties), [mxcli Parser Errors](#mxcli-parser-errors)
+
 ## 2026-11-28 -- mxcli v0.34.0 @ 71b7612
 - +86 / -24 lines
 - Sections changed: [Blog](#blog), [Release: mxcli v0.34.0](#release-mxcli-v0340), [Feature Availability Matrix](#feature-availability-matrix), [Parameters](#parameters-1), [Parameters](#parameters-38), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-2) (+16 more)
