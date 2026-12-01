@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.34.0 @ b8a764c
-Generated: 2026-11-30T10:56:34Z
+Version:   mxcli v0.34.0 @ 43017b0
+Generated: 2026-12-01T18:29:14Z
 
 ---
 
@@ -8801,6 +8801,25 @@ COMMIT $Invoice;
 The id is scoped to the statement being written and is not stored in the model:
 `DESCRIBE` numbers shared notes afresh every time.
 
+### [Linking a Note to the Start Event or to Another Note](#linking-a-note-to-the-start-event-or-to-another-note)
+
+Studio Pro also draws a line from a note to the **start event**, or from one note to
+**another note**. Neither end has a statement to write an `@annotation` on, so the
+note at the line’s start says where it goes, with `link:`:
+
+```
+@annotation(text: 'Runs nightly', position: (80, 300), link: start)
+@annotation(id: n1, text: 'Validates the order')
+@annotation(text: 'See the note on validation', position: (100, -40), link: n1)
+VALIDATION FEEDBACK $Order/Total MESSAGE 'Required';
+
+```
+
+`link: start` is the start event; `link: n1` is the note declared `id: n1` anywhere in
+the flow, before or after the line. `link:` is repeatable. `DESCRIBE` prints both, so
+a round trip keeps the lines and their direction. An `ALTER` fragment has no start
+event of its own, so `link: start` is refused there.
+
 ### [Attaching a Note Already in the Flow](#attaching-a-note-already-in-the-flow)
 
 `ALTER MICROFLOW` (and `ALTER NANOFLOW`) inserts or replaces a fragment of a stored
@@ -12246,7 +12265,8 @@ ALTER PAGE Module.EditPage {
 
 Add or remove a page or snippet parameter without rewriting the page. A
 parameter is declared exactly as in `CREATE PAGE`’s `Params:` — an entity or a
-primitive (`String`, `Integer`, `Long`, `Decimal`, `Boolean`, `DateTime`). A
+primitive (`String`, `Integer`, `Long`, `Decimal`, `Boolean`, `DateTime`), or an
+`Enumeration(Module.Enum)`. A
 snippet parameter may be a primitive from Mendix 11.17; below it, it must be an
 entity (mxbuild reports CE0046, and mxcli refuses it as MDL-VERSION01).
 
@@ -31520,7 +31540,12 @@ Studio Pro stores for these bindings.
 [`module.Name`](#modulename-13)
 The qualified name of the page (`Module.PageName`). The module must already exist.
 [`Params: ( ... )`](#params---)
-Optional page parameters. Each parameter has a `$`-prefixed name and an entity type.
+Optional page parameters. Each parameter has a `$`-prefixed name and a type:
+an entity (`Module.Entity`), a primitive (`String`, `Integer`, `Long`,
+`Decimal`, `Boolean`, `DateTime`), or an enumeration
+(`Enumeration(Module.Enum)` — the explicit spelling; a bare `Module.Name`
+is read as an entity). An input binds a primitive or enumeration parameter
+directly: `radiobuttons rb (Attribute: $Status)`.
 [`Title: 'title'`](#title-title)
 The display title of the page. Required.
 [`Layout: Module.LayoutName`](#layout-modulelayoutname)
@@ -31743,7 +31768,8 @@ The qualified name of the snippet (`Module.SnippetName`). The module must alread
 
 Optional snippet parameters. Each parameter has a `$`-prefixed name and an
 **entity** type (`Module.Entity`) or, from **Mendix 11.17**, a primitive
-type (`String`, `Integer`, `Long`, `Decimal`, `Boolean`, `DateTime`).
+type (`String`, `Integer`, `Long`, `Decimal`, `Boolean`, `DateTime`, or
+`Enumeration(Module.Enum)`).
 
 An input binds a primitive parameter directly — `textbox tb (Attribute: $Label)` — and a text template reads it as `{1} = $Label`. The calling
 page passes a page parameter, a page variable or its own snippet
@@ -45025,9 +45051,10 @@ the write refused them part-way through the script
 | Responsive column widths | `TabletWidth: 6, PhoneWidth: 12` | – | – | – | Yes |
 | Page parameters (entity) | `Params: ( $Item: Module.Entity )` | 9.4+ | Yes | Yes | Yes |
 | Page parameters (primitive) | `Params: ( $Qty: Integer )` | – | – | – | 11.6+ |
+| Page parameters (enumeration) | `Params: ( $Status: Enumeration(Module.Status) )` | – | – | – | Yes (measured on 11.16 and 11.17; earlier not measured) |
 | Page variables | `Variables: ( ... )` | – | 10.20+ | 10.20+ | Yes |
 | Snippet parameters | `CREATE SNIPPET ... (Params: ( ... ))` | 9.21+ | Yes | Yes | Yes |
-| Snippet parameters (primitive) | `CREATE SNIPPET ... (Params: ( $Label: String ))` | – | – | – | 11.17+ |
+| Snippet parameters (primitive, enumeration) | `CREATE SNIPPET ... (Params: ( $Label: String ))` | – | – | – | 11.17+ |
 | Workflow actions on a button | `action: open user task`, `open workflow`, `call workflow ...`; `complete task '...'` | 9.0.2+; 9.19+ | Yes | Yes | Yes |
 | Design properties (Atlas v3) | `DesignProperties: (...)` | – | – | – | Yes |
 
@@ -46211,6 +46238,23 @@ ignored or the header fails only when a mail is sent.
 **Solution:** `SecurityType: ssl, CheckServerIdentity: true`, or drop
 `CheckServerIdentity`; rename the header, e.g.
 `Headers: ('X-Correlation-Id': 'value')`.
+
+### [MDL-CAPTION01: A decision with no caption and a long condition (info)](#mdl-caption01-a-decision-with-no-caption-and-a-long-condition-info)
+
+```
+decision `if $Stints != empty and length($Stints/json) >= 2` has no @caption, so Studio Pro shows the whole condition inside the diamond [MDL-CAPTION01]
+
+```
+
+**Cause:** Studio Pro draws a decision’s caption inside its diamond. An `if` (or
+`elsif`) without `@caption` is captioned with its whole condition, which wraps
+mid-token there when it joins tests with `and`/`or` or is longer than 40
+characters, and repeats the decision’s Expression field. The model is valid;
+this is about readability. Lint rule CONV012 reports the same on a stored model.
+
+**Solution:** Put a short phrase before the statement:
+`@caption 'Has stints?'`. `@caption ''` stores an empty caption on purpose and is
+not reported.
 
 ### [MDL-METRIC01 / 02: A metric name or counter increment mxbuild or the runtime refuses](#mdl-metric01--02-a-metric-name-or-counter-increment-mxbuild-or-the-runtime-refuses)
 
