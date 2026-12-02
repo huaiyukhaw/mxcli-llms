@@ -2,7 +2,7 @@
 
 > CLI tool and MDL (Mendix Definition Language) for reading, querying, and modifying Mendix application projects headlessly. Designed primarily for AI coding agents (Claude Code, Cursor, GitHub Copilot) and CI/CD pipelines.
 
-Version: mxcli v0.34.0 @ 43017b0 | Generated: 2026-12-01T18:29:14Z
+Version: mxcli v0.34.0 @ 9128126 | Generated: 2026-12-02T23:43:51Z
 
 Full content (entire book, single page): https://huaiyukhaw.github.io/mxcli-llms/llms-full.txt
 
@@ -278,6 +278,9 @@ instead of restating it. The items are addressed by…
 - [CREATE WORKFLOW](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/workflow/create-workflow.md)
 - [DROP WORKFLOW](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/workflow/drop-workflow.md)
 - [OData and Integration Statements](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/odata/index.md): Statements for managing OData services, external entities, and browsing service contracts.
+- [DROP CONSUMED ODATA SERVICE](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/odata/drop-odata-client.md)
+- [Refreshing a Changed OData Contract](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/odata/refresh-odata-contract.md): A consumed OData service keeps a copy of the service’s $metadata (its
+contract), so the project builds without the service…
 - [Integration Statements](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/index.md): Statements for managing JSON structures, import mappings, export mappings, and data transformers.
 - [CREATE JSON STRUCTURE](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-json-structure.md)
 - [CREATE MESSAGE DEFINITION COLLECTION](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-message-definition-collection.md)

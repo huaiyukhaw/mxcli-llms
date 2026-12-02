@@ -1,3 +1,7 @@
+## 2026-12-02 -- mxcli v0.34.0 @ 9128126
+- +310 / -205 lines
+- Sections changed: [DROP CONSUMED ODATA SERVICE](#drop-consumed-odata-service), [Refreshing a Changed OData Contract](#refreshing-a-changed-odata-contract), [Description](#description-34), [Description](#description-51), [Description](#description-52), [Description](#description-53), [Description](#description-54), [Description](#description-55) (+193 more)
+
 ## 2026-12-01 -- mxcli v0.34.0 @ 43017b0
 - +48 / -4 lines
 - Sections changed: [Annotations](#annotations-1), [Feature Availability Matrix](#feature-availability-matrix), [Parameters](#parameters-1), [Parameters](#parameters-37), [Parameters](#parameters-38), [mxcli Parser Errors](#mxcli-parser-errors)

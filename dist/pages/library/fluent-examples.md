@@ -1,4 +1,4 @@
-## [Examples](#examples-100)
+## [Examples](#examples-101)
 
 ### [Check session status](#check-session-status)
 

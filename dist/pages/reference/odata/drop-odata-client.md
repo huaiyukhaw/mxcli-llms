@@ -1,0 +1,1 @@
+# [DROP CONSUMED ODATA SERVICE](#drop-consumed-odata-service)
