@@ -1,3 +1,7 @@
+## 2026-12-04 -- mxcli v0.35.0 @ d4ae538
+- +75 / -19 lines
+- Sections changed: [Blog](#blog), [Release: mxcli v0.35.0](#release-mxcli-v0350), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-2), [Upgrading](#upgrading-3), [Upgrading](#upgrading-4) (+15 more)
+
 ## 2026-12-02 -- mxcli v0.34.0 @ 9128126
 - +310 / -205 lines
 - Sections changed: [DROP CONSUMED ODATA SERVICE](#drop-consumed-odata-service), [Refreshing a Changed OData Contract](#refreshing-a-changed-odata-contract), [Description](#description-34), [Description](#description-51), [Description](#description-52), [Description](#description-53), [Description](#description-54), [Description](#description-55) (+193 more)
