@@ -1,13 +1,13 @@
 {
   "mxcli_release": "v0.35.0",
-  "mxcli_commit": "d4ae538",
-  "generated_at": "2026-12-04T02:47:13Z",
+  "mxcli_commit": "ba77b51",
+  "generated_at": "2026-12-05T10:04:42Z",
   "source": {
     "toc": "https://www.mxcli.org/toc.html",
     "print": "https://www.mxcli.org/print.html"
   },
   "outputs": {
     "llms_txt_chars": 60454,
-    "llms_full_chars": 1921035
+    "llms_full_chars": 1932714
   }
 }

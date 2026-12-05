@@ -1,3 +1,7 @@
+## 2026-12-05 -- mxcli v0.35.0 @ ba77b51
+- +157 / -8 lines
+- Sections changed: [Project Reports](#project-reports), [All reports at once](#all-reports-at-once), [Bundled Starlark Rules](#bundled-starlark-rules), [Rule Categories](#rule-categories), [Skills](#skills-2), [mxcli diff](#mxcli-diff), [readiness](#readiness), [ui](#ui)
+
 ## 2026-12-04 -- mxcli v0.35.0 @ d4ae538
 - +75 / -19 lines
 - Sections changed: [Blog](#blog), [Release: mxcli v0.35.0](#release-mxcli-v0350), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-2), [Upgrading](#upgrading-3), [Upgrading](#upgrading-4) (+15 more)

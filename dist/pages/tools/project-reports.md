@@ -15,4 +15,5 @@ the kinds below answer specific questions instead of scoring.
 | `release` | What does deploying this model do to the data already in production? |
 | `dependencies` | What does the app stand on, and is it current and safe? |
 | `configuration` | What must each environment supply, and what does the model fix so no environment can change it? |
+| `ui` | Is the text in the running app readable, in light and dark mode — which colours do not follow dark mode or the theme palette, what is cut off, covered, overlapping or too small at desktop, tablet and phone width — and how consistent is each page? |
 | `readiness` | Taken together, is it ready for production — what blocks, what is a risk, what was not assessed? |
