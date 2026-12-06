@@ -1,3 +1,7 @@
+## 2026-12-06 -- mxcli v0.35.0 @ 7067f7a
+- +212 / -34 lines
+- Sections changed: Also run the microflow tests (boots the app, ~30s cold), Everything, plus the quality score as one line, [mxcli verify](#mxcli-verify), [After bootstrap — the inner loop](#after-bootstrap--the-inner-loop), [Bundled Starlark Rules](#bundled-starlark-rules), [Convention Rules](#convention-rules), [Core Tables](#core-tables), [Exit codes](#exit-codes-1) (+10 more)
+
 ## 2026-12-05 -- mxcli v0.35.0 @ ba77b51
 - +157 / -8 lines
 - Sections changed: [Project Reports](#project-reports), [All reports at once](#all-reports-at-once), [Bundled Starlark Rules](#bundled-starlark-rules), [Rule Categories](#rule-categories), [Skills](#skills-2), [mxcli diff](#mxcli-diff), [readiness](#readiness), [ui](#ui)

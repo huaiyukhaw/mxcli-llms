@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.35.0 @ ba77b51
-Generated: 2026-12-05T10:04:42Z
+Version:   mxcli v0.35.0 @ 7067f7a
+Generated: 2026-12-06T09:47:32Z
 
 ---
 
@@ -17162,7 +17162,7 @@ query written then that should keep its old result filters on
 | `Caption` | The stored caption: an activity’s, a split’s, or an annotation’s text. Empty for events, merges and loops. With `AutoGenerateCaption` it holds Studio Pro’s stored placeholder (often `Activity`) |
 | `AutoGenerateCaption` | 1 when Studio Pro generates the activity’s caption |
 | `Description` | Documentation of an action activity, split or loop |
-| `EntityRef` | Entity of a create object, a database retrieve, or a delete (the deleted variable’s entity, when the flow types it) |
+| `EntityRef` | Entity of a create object, a database retrieve, or a change, commit or delete (the variable’s entity, when the flow types it) |
 | `ServiceRef`, `ActionRef` | Called service and operation: REST, web service, OData action. For a microflow, nanoflow, Java or JavaScript action call, `ActionRef` is the called document and `ServiceRef` is empty. For an import or export action it is the mapping, and for a REST call that uses mappings the response (import) mapping, else the request one; every mapping is a `mapping_call` row in `refs` |
 | `QueueRef` | Task queue a microflow or Java action call runs in; empty when it runs in place |
 | `UseRequestTimeout`, `TimeoutExpression` | “Use a timeout” and its seconds, for a REST or web service call |
@@ -18667,7 +18667,7 @@ The linting system provides:
 | --- | --- | --- |
 | MDL | MDL001-MDL007 | Naming conventions, empty microflows, domain model size |
 | Security | SEC001-SEC013 | Access rules, password policy, demo users, PII exposure |
-| Convention | CONV001-CONV021 | Best practice conventions, error handling |
+| Convention | CONV001-CONV024 | Best practice conventions, error handling |
 | Quality | QUAL001-QUAL004 | Complexity, documentation, long microflows |
 | Architecture | ARCH001-ARCH003 | Cross-module data, entity business keys |
 | Design | DESIGN001-DESIGN002, A11Y001-A11Y005 | Entity attribute count, literal colours in inline styles, WCAG failures the model shows (image alternative text, button names, page titles) |
@@ -18742,6 +18742,10 @@ The **lint rules** below run with `mxcli lint`. There is also a separate group o
 | **CONV014** | No continue error handling – Warns against using CONTINUE error handling without logging |
 | **CONV020** | Created object never persisted – A microflow creates an object of a persistent entity without commit, and never commits, returns or passes it on, so the object is discarded when the microflow ends ([details](#conv020-details)) |
 | **CONV021** | Create/change then commit – A Create or Change object activity without commit, directly followed by a Commit of the same object; one create/change with Commit set does both ([details](#conv021-details)) |
+| **CONV022** | Commit skips before-commit – A commit without events (a Commit activity with events off, or a create/change with Commit *Yes without events*) of an entity that has a before-commit event handler, its own or inherited; the handler does not run ([details](#conv022-details)) |
+| **CONV023** | Partial commit on error – A step that stores data (a commit, a create/change with commit, a delete, a call to a microflow that commits) with error handling that keeps earlier changes (custom without rollback, or continue), placed after a commit on the same path; if it fails the objects are stored partly ([details](#conv023-details)) |
+| **CONV024** | Commit before validation – A call to a validation microflow (`VAL_`) or a Validation feedback activity reached from a commit on the same path: the object is stored before it is validated ([details](#conv024-details)) |
+| **CONV025** | Scattered commits (**off by default**) – An entry point (a microflow run from the UI, a published service or a scheduled event, or named `ACT_`) whose call tree commits the same entity in more than one microflow ([details](#conv025-details)) |
 | **MDL-FLOW01** | Un-describable branch structure – Decision branches that re-enter each other’s paths, so `DESCRIBE MICROFLOW` cannot render them as nested `IF`s without changing what they mean |
 | **MDL-MAP04** | First over an object-rooted import mapping – An `import from mapping` or `rest call … returns mapping` activity already in the model stores Studio Pro’s *First* (`ForceSingleOccurrence` or `Range.SingleObject`) over a mapping that returns one object. `mx check` reports 0 errors; the activity throws `key not found: Path(QName(None,),None,)` when it runs. `mxcli check` refuses the same statement in a script under the same ID; this finds activities written before that check existed, or with `exec --no-check`. A list-rooted mapping’s *First* is legitimate and is not reported |
 
@@ -18801,6 +18805,89 @@ does:
   flow), and no other flow leads into the commit;
 - neither activity has **custom error handling**, which merging would move or
   drop.
+
+### [CONV022 details](#conv022-details)
+
+A before-commit event handler is where an entity’s validation or derived values
+often live. A commit **without events** does not run it — measured on Mendix
+11.12.6: the handler ran for `commit $Order;` and did not for `commit $Order without events;` nor for `create … commit without events` — so the object is
+stored without that check, and nothing at the commit says so.
+
+The rule follows the generalization: a commit of a specialization skips the
+handlers of its generalizations too. It does not report a commit inside one of
+the entity’s own event handlers, where committing without events is how the
+handler avoids running itself again. Microflows only; nanoflows were not
+measured.
+
+If skipping the handler is intended — a bulk or migration path — do what the
+handler does explicitly before the commit, or exclude the finding with a
+documented reason.
+
+### [CONV023 details](#conv023-details)
+
+A client-started microflow and the microflows it calls run in one transaction,
+and error handling decides what a failure undoes. Measured on Mendix 11.12.6: a
+microflow commits an order, then calls a sub-microflow that commits a line and
+throws.
+
+| Error handling on the call | The order (committed before) | The line (committed in the call) |
+| --- | --- | --- |
+| Custom **without rollback** | kept | undone |
+| **Continue** | kept | undone |
+| Custom with rollback | undone | undone |
+| None | undone | undone |
+
+So with *without rollback* or *continue* the order is stored without its line.
+The rule reports such a step when a commit — an activity, a loop that commits,
+or a call to a microflow that commits — precedes it on a path through the
+microflow. It follows called microflows three levels deep.
+
+Not reported: REST, web service and Java action calls, where CONV013 asks for
+custom error handling and keeping the earlier commit when an outside system
+fails is usually the point; a call that runs in a task queue, which has its own
+transaction.
+
+### [CONV024 details](#conv024-details)
+
+Validate before you commit: when the validation runs after the commit, the
+object is already stored and the validation can no longer keep it out. The rule
+reports a validation reached from a commit on a path through the microflow —
+a Commit activity, a create/change with commit, a loop that commits, or a call
+to a microflow that commits — where a validation is a call to a microflow whose
+name starts with `VAL_` or a Validation feedback activity.
+
+It is info: re-checking after a commit is sometimes deliberate, and the rule
+does not prove the validation is about the object committed. Other prefixes:
+
+```
+rules:
+  CONV024:
+    options:
+      validation_prefixes: [VAL_, Check_]
+
+```
+### [CONV025 details](#conv025-details)
+
+Commits spread across sub-microflows make it hard to see what a use case stores
+together, and easy to change one part without the other. The commit-scope
+pattern keeps that decision in one process microflow: the sub-microflows change
+objects and return them, and the process microflow commits the set once.
+
+The rule walks each entry point’s call tree (ten levels deep) and reports every
+entity committed in more than one microflow of it. Logging, staging and bulk
+paths legitimately commit as they go, so the rule is **off by default** and
+info. Turn it on in `lint-config.yaml`, excluding what should commit as it goes:
+
+```
+rules:
+  CONV025:
+    options:
+      exclude_modules: [Logging]
+      exclude_entities: [Staging.ImportRow]
+
+```
+
+or for one run, `mxcli lint -p app.mpr --rules CONV025`.
 
 ## [Running Built-in Rules](#running-built-in-rules)
 
@@ -18887,7 +18974,7 @@ In addition to the built-in Go rules, mxcli bundles 29 Starlark-based lint rules
 | --- | --- |
 | **CONV001-CONV010** | Best practice conventions including boolean naming, page suffixes, enumeration prefixes, snippet prefixes |
 | **CONV015** | Validation rules – Checks for consistent validation patterns |
-| **CONV016** | Event handlers – Validates event handler configuration |
+| **CONV016** | Event handlers – Reports entity event handlers (info); a handler that commits, changes or deletes objects of another entity, itself or in a microflow it calls, is a warning naming what it writes |
 | **CONV017** | Calculated attributes – a calculated attribute runs its microflow for every object retrieved: a warning when that microflow (or one it calls) retrieves data, a query per object, info when it only derives the value; names the pages showing it and suggests a view entity (Mendix 10.18+) or a stored attribute |
 | **CONV018** | Module folder organization – A module past a readable size with every document loose in its root and no folders at all ([options](#conv018-options)) |
 | **CONV019** | Navigation page URL – A page a navigation profile routes to that has no URL, so it cannot be linked to or bookmarked ([details](#conv019-details)) |
@@ -19397,6 +19484,10 @@ where the rule expects a list of prefixes — is reported at **warning** level a
 The rule still runs, on its built-in default, and the warning is kept out of the
 score like any other rule failure.
 
+A rule that is **off by default** (`--list-rules` marks it, e.g. CONV025) runs
+only when `lint-config.yaml` names it — `enabled: true`, or only `options` — or
+when `--rules` names it.
+
 A rule file that does not load at all (for example, one calling a builtin this
 mxcli lacks) is skipped with a warning on stderr.
 
@@ -19420,6 +19511,8 @@ a mature project the result is about the change just made, not the backlog.
 | `exec` | `mxcli exec` on those scripts; only with `--apply`, and only if `check` passed | nothing: it applies the change |
 | `lint` | `mxcli lint` on the project | `verify-baseline/lint.json` |
 | `mxcheck` | `mx check` on a copy of the project | `verify-baseline/mxcheck.json` |
+| `test` | `mxcli test --local` on `tests/` next to the project (or `--tests`); only when asked for | `verify-baseline/test.json` |
+| `report` | `mxcli report`, as one line of scores; only when asked for, and never changes the exit code | nothing: it is a summary, not a gate |
 
 `mx check` is the authority. `mxcli check` cannot yet predict everything it rejects, so a project
 that passes `check` and `lint` can still fail `mxcheck`; that is why the stage is part of the gate.
@@ -19438,13 +19531,21 @@ mxcli verify -p app.mpr --stages lint --format json
 mxcli verify -p app.mpr --apply change.mdl
 mxcli verify -p app.mpr --apply change.mdl --through exec   # check and exec only
 
+# Also run the microflow tests (boots the app, ~30s cold)
+mxcli verify -p app.mpr --stages test --update-baseline     # once: record which tests fail
+mxcli verify -p app.mpr --through test
+mxcli verify -p app.mpr --apply change.mdl --through test
+
+# Everything, plus the quality score as one line
+mxcli verify -p app.mpr --apply change.mdl --through report
+
 ```
 ## [Which gate list a project gets](#which-gate-list-a-project-gets)
 
-The generated `CLAUDE.md` lists `verify` as a gate (in place of `mxcli lint` and `mxcli docker check`,
-which it runs) only once the project has recorded its baselines, that is once `verify-baseline/lint.json`
-exists. Without baselines `verify` reports every finding the project already had as new, and on a project
-with errors it fails on the whole backlog, so a project keeps the separate gates until it has them.
+The generated `CLAUDE.md` lists `verify --apply script.mdl` as a gate (in place of `mxcli check`,
+`mxcli exec`, `mxcli lint` and `mxcli docker check`, which it runs in one call) only once the project
+has recorded its baselines, that is once `verify-baseline/lint.json` exists. Without baselines `verify`
+refuses, so a project keeps the separate gates until it has them.
 The list follows the project and not the mxcli version: the session-start sync regenerates it every
 session, so recording the baselines moves a project onto `verify` at the next session start
 (`mxcli init --sync-skills .` does it at once), and removing them moves it back. Upgrading mxcli alone
@@ -19453,9 +19554,9 @@ changes nothing.
 ## [How far it runs](#how-far-it-runs)
 
 You say how far. `--through <stage>` runs every stage up to and including that one, in pipeline
-order `check`, `exec`, `lint`, `mxcheck`; `--stages` names an explicit set. Without either, `verify`
+order `check`, `exec`, `lint`, `mxcheck`, `test`, `report`; `--stages` names an explicit set. Without either, `verify`
 runs `lint` and `mxcheck` (and `check` when scripts are given), and with `--apply` it runs through
-`mxcheck`. Iterate with `--through exec`, finish a change with the default.
+`mxcheck`; `test` and `report` run only when asked for. Iterate with `--through exec`, finish a change with the default.
 
 Scripts are applied only with `--apply`. Without it they are checked and not applied, so `lint` and
 `mxcheck` describe the project **without** them, and the result says so. With `--apply`:
@@ -19467,9 +19568,12 @@ Scripts are applied only with `--apply`. Without it they are checked and not app
   and the finding says how far it got.
 
 Commit `verify-baseline/`. It lives next to the `.mpr`, not under `.mxcli/` (which `mxcli init`
-git-ignores): a baseline that is not committed is gone with the next fresh clone, and every run
-then reports every finding as new. Without a baseline a stage reports every finding as new and
-says so.
+git-ignores): a baseline that is not committed is gone with the next fresh clone. Without a
+baseline a stage cannot tell what a change added from what the project already had, so `verify`
+refuses (exit 2) before any stage runs, names the missing file and the command that records it,
+and with `--apply` writes nothing. Record it on the project as it is *before* your change: a
+baseline recorded after the change accepts the change’s own findings (errors only with
+`--accept-errors`).
 
 The pre-existing count says what the already-known findings are, worst first (`8 pre-existing (2 errors, 1 warning, 5 info)`), so a baseline that accepted errors shows them on every run; `--format json`
 has the same in `preExistingBySeverity`.
@@ -19484,6 +19588,32 @@ rest by severity. A baseline taken on a blank app leaves most of a built app’s
 any, the output ends with the command that accepts them, scoped to the stages that have them
 (`--stages lint --update-baseline`), because `--update-baseline` records every selected stage.
 Review them first: re-recording is how a finding becomes accepted.
+
+## [The test stage](#the-test-stage)
+
+`test` runs the microflow tests on mxcli’s own runtime (`mxcli test --local`), the `tests/` folder
+next to the project unless `--tests` names files or folders. It boots the app, about 30 seconds
+cold, so it is never a default: `--through test` or `--stages test` asks for it. Without `--apply`,
+`--through test` runs `check`, `lint`, `mxcheck` and `test`, leaving out `exec`.
+
+A test that newly fails or throws fails the gate; a test the baseline already records as failing does
+not, and one that passes again is resolved. A test is identified by its file (relative to the project)
+and its `@test` name, never by its message, so renaming a failing test reads as one new failure and
+one resolved. Recording a baseline that holds a failing test it did not hold before needs
+`--accept-errors`, as for the other stages. A run of only some test files (`--tests`) says nothing
+about the others: their baseline failures are reported as not checked, never resolved, and
+re-recording keeps them. A project with no `tests/` folder skips the stage and
+needs no `test.json`. A suite that cannot run at all (a build failure outside the tests, no JDK for
+the project’s Java version) is an error (exit 2), not a pass.
+
+## [The report line](#the-report-line)
+
+`report` prints the overall quality score and each category’s on one line
+(`score 82.5/100 (Security 71, Quality 66, ...); 22 accepted`). It is a summary, not a gate: it never
+changes the exit code, not even when the report cannot be produced (the stage then says why). It runs
+`mxcli report` without its own mx check, since the `mxcheck` stage is the gate’s. There is no score
+baseline yet, so it does not say whether the score fell: compare it with the one recorded at bootstrap,
+or run `mxcli report` for the findings behind it.
 
 ## [When lint cannot vouch for its result](#when-lint-cannot-vouch-for-its-result)
 
@@ -19522,7 +19652,7 @@ mxcli verify -p app.mpr --update-baseline --accept-errors
 | 0 | nothing new |
 | 1 | usage error |
 | 2 | a stage could not run (no `mx`, …) and nothing failed |
-| 16 + bits | a stage failed: 1 `check`, 2 `lint`, 4 `mxcheck`, 8 `exec` (18 = lint, 22 = lint and mxcheck, 24 = exec refused) |
+| 16 + bits | a stage failed: 1 `check`, 2 `lint`, 4 `mxcheck`, 8 `exec`, 32 `test` (18 = lint, 22 = lint and mxcheck, 24 = exec refused, 48 = a test newly fails) |
 
 A stage that could not run is never reported as passed.
 
@@ -19917,7 +20047,10 @@ inside each module its data model with other modules’ entities as ghosts and t
 flows that write each entity, entry points grouped by what starts them, and the call
 closure of one entry point; page flows per role, with the pages a role may open but
 no click path reaches; associations crossing module boundaries; naming prefixes,
-shared flows and an entry-point × module matrix; published operations with their
+shared flows and an entry-point × module matrix; commit scopes (per entry point, each
+entity its call tree commits, where, how — without events, error handling that keeps
+earlier commits, through another entity’s event handler — and the validation the use
+case calls); published operations with their
 call closure, consumed services, HTTP calls, queues, schedules, Java actions and
 constants; and a searchable index of every document with “uses” and “used by”.
 
@@ -20072,6 +20205,17 @@ painted over it a window at a time, with the page scrolled to it. A finding is o
 check on one widget, with the widths it appears at and how often at worst (a list
 repeats its widgets). `--layout=false` skips the step.
 
+**Longer text.** Test data is short and English captions are shorter than their
+German or Dutch translations. `--stretch-text` makes every text on the page 40%
+longer in the browser, word by word, each word repeating its own letters so it
+gains no place to break (as a German compound has none), and reruns the checks
+at each width. What breaks only then is listed under *would break with longer
+text*, apart from what is broken now and as warnings, with the text as it is;
+icon-font glyphs and input values are left alone, and the text is put back
+before anything else is measured. Accept one with
+`stretch:<page>:<check>:<widget>`. On an 8-page app with no layout finding it
+found 32, among them a banner cut by 186 px at 768 px, for about 3 seconds.
+
 Each page also gets a **visual consistency** score, 0–100, in light mode at the
 window’s width: the mean of eight parts, each shown with what it measured, its
 target and what pulls it down.
@@ -20087,6 +20231,17 @@ target and what pulls it down.
 | Line height | paragraphs are set at 1.4 × their size or more |
 | Density | text, images, controls and boxes that draw cover 30–60% of the first screen |
 
+Beside the score, and not part of it, are the **advisory measures** of each
+page’s first screen (1280×720, light mode): colourfulness (Hasler & Süsstrunk’s
+M, with their word for it: *not*, *slightly*, *moderately*… *extremely
+colourful*), visual complexity (the blocks of a quadtree split while a block’s
+brightness varies, down to 8 px), balance (Ngo, Teo & Byrne’s measure, 0–1, of
+the content’s weight either side of the centre lines) and symmetry (the share of
+content mirrored across the vertical centre line). They are values with no
+score and no verdict. Colourfulness and complexity predict a first impression
+of appeal (Reinecke et al., CHI 2013), but through a model fit to people’s
+ratings that varies between groups. Compare them between pages of one app.
+
 A banded part falls linearly to 0 at twice its upper bound, or at zero; a part with
 nothing to measure (no scale declared, no paragraph) is left out rather than given
 full marks. The score is for comparing the pages of one app and following a page
@@ -20094,7 +20249,8 @@ between releases — not for comparing apps, and never for readiness. The page k
 the measures, so `--from` re-scores an older run. `--score=false` skips it.
 
 Each page is also read for the **WCAG** criteria a tool can decide, in light mode:
-first as loaded, then tabbed through from the top. Each finding names its criterion:
+as loaded, narrowed to 320 px, with wider text spacing, then tabbed through from
+the top. Each finding names its criterion:
 
 | Check | Criterion | Finding |
 | --- | --- | --- |
@@ -20102,31 +20258,52 @@ first as loaded, then tabbed through from the top. Each finding names its criter
 | no page language | 3.1.1 | `<html lang>` missing or empty |
 | link by colour only | 1.4.1 | a link in running text with no underline or border, the weight of the text around it, and under 3:1 against that text |
 | level-1 heading, heading level skipped | 1.3.1 | no `h1`, more than one, or a level skipped on the way down — warnings, since WCAG does not require headings |
+| field boundary faint | 1.4.11 | a text field, select or text area whose border and fill both stay under 3:1 against what is behind it, so nothing shows where to type — a warning. A bare field inside a box that draws the boundary is measured by the box; disabled and read-only fields are exempt. Atlas’s default input border is about 1.4:1 on white |
+| no reflow at 320 px | 1.4.10 | the page scrolls sideways in a 320 CSS px window; the element reaching furthest is named. A table that scrolls in its own box is allowed |
+| lost at wider text spacing | 1.4.12 | with WCAG’s text-spacing overrides set (line height 1.5, letter spacing 0.12 em, word spacing 0.16 em, 2 em after a paragraph), text is cut off or painted over that was not at the default spacing — at each of `--widths` |
 | focus not visible | 2.4.7 | a control that takes focus and nothing on screen changes, over its box and 16 px around it (a wrapper’s `:focus-within` ring counts) |
 | focus faint | 1.4.11 | its focus indicator reaches 3:1 against what was there before on fewer pixels than half a 1 px line around it — a warning |
 | focus hidden | 2.4.11 | covered entirely, by a sticky bar or another layer, while it has focus |
 
 A coverage table lists which pages fail each criterion. A clean page is “no
 automatic WCAG failure found”, never “accessible”: whether a name is meaningful,
-the focus order, keyboard operation beyond Tab, the contrast of a field’s boundary
-and anything in a flow rather than on a page are for a person. The model side of
+the focus order, keyboard operation beyond Tab, the boundary of a control other
+than a text field, text resized to 200 % and anything in a flow rather than on a page are for a person. The model side of
 the same checks is lint rules A11Y001, A11Y002 and A11Y005. `--focus=false` skips
 the tabbing, `--wcag=false` all of it.
+
+**Screenshots.** In the HTML report each finding is shown as well as listed: its
+widget, found by name, boxed in magenta and cropped with 24 px around it, in the
+mode and at the width the finding was made in, under the section of its finding
+and captioned with its annotation key. `--evidence` caps them per page (default
+8, failures before warnings; `0` for none) and the Pages section counts what was
+left out. A screenshot is evidence for its finding and decides nothing: a
+finding whose widget cannot be found keeps its row and has no picture. On an
+8-page app they cost no measurable time and about 4 KB each.
+
+**Changes since a baseline.** `--snapshot <dir>` saves the run: its JSON and a
+screenshot of each page (light mode, 1280 px wide, as tall as its content).
+A later run with `--baseline <dir>` compares each page, matched by URL, pixel by
+pixel as pixelmatch does, and shows each changed area before and after, with
+the page’s score part by part. It also lists pages that are new, gone or could
+not be compared, and why. A change is a prompt to look, never a failure: it is
+often the fix you made. `--mask <selector>` paints over what changes every run
+(a date, a live counter, a generated id); give both runs the same mask. On an
+8-page app with its live counters masked, an unchanged app compared clean on 7
+pages, and the eighth showed the error reference it generates each time.
 
 A page that needs a parameter, or has no URL, is listed as **not checked**, with
 why; text over an image, a filter or a blend mode as **not decided** — neither is
 ever counted as passed. Hidden text, text clipped away by an ancestor’s overflow
-and inactive controls are skipped (WCAG exempts the last). Sign-in is as `mxcli playwright check`: `--role`, `--user`/`--password`, or a demo user. Column balance,
-a baseline to compare screenshots against, score weights, a score trend against an
-earlier run and the advisory measures (balance, colourfulness, complexity) are later
-steps of the
+and inactive controls are skipped (WCAG exempts the last). Sign-in is as `mxcli playwright check`: `--role`, `--user`/`--password`, or a demo user. Column balance
+and score weights are later steps of the
 [proposal](https://github.com/ako/mxcli/blob/main/docs/11-proposals/PROPOSAL_report_ui.md).
 Accept a finding, status `accepted` and why, with `contrast:<page>:<widget>`
 (light), `contrast-dark:<page>:<widget>` (dark), `darkmode:<page>:<widget>` (does
 not follow dark mode), `palette:<#rrggbb>` (off the palette) or
 `layout:<page>:<check>:<widget>` (`hscroll`, `cut`, `covered`, `overlap`, `small`,
 `spill`, `touching`; a pair is `a + b`), `wcag:<page>:<check>:<widget>` (`name`,
-`lang`, `link`, `h1`, `heading-skip`, `focus`, `focus-faint`, `focus-hidden`), or take a score part out of a page’s score
+`lang`, `link`, `h1`, `heading-skip`, `boundary`, `reflow`, `spacing`, `focus`, `focus-faint`, `focus-hidden`), or take a score part out of a page’s score
 with `score:<part>:<page>` (`palette`, `type`, `typefaces`, `spacing`, `alignment`,
 `line-length`, `line-height`, `density`).
 
@@ -20137,8 +20314,9 @@ One go/no-go page rolled up from the other reports, with its verdict rule stated
 vulnerability, a location fixed to localhost or a test host, a literal credential, an
 open high security finding, a failing test or journey, an unbuilt requirement of the
 milestone being released), **risks** (among them, per page, text below WCAG AA in
-each mode, layout defects that hide or block content, and a page the UI report could
-not measure — never the palette or the visual consistency score), **accepted** (with what accepts each), the
+each mode, layout defects that hide or block content, WCAG failures beyond contrast,
+and a page the UI report could not measure — never the palette, the visual
+consistency score or the WCAG warnings), **accepted** (with what accepts each), the
 administrator’s checklist, which reports were assessed, and what no model report
 covers. A report that was not given, or could not check, is “not assessed”, and keeps
 the verdict at “not assessed in full” — never “ready”.
@@ -23903,25 +24081,25 @@ done” reads as the whole list after every edit, which is ~55s and five tool ca
 time, and was the dominant cost in a measured agent session.
 
 The list below is the one a project gets once it has recorded its baselines. Before that
-(and in a project that never does), `CLAUDE.md` lists `mxcli lint` and `mxcli docker check` in place
-of the one `verify` line: `verify` is those two run against the baselines, and without
-baselines it reports everything the project already had as new. The list follows the
+(and in a project that never does), `CLAUDE.md` lists `mxcli check`, `mxcli exec`, `mxcli lint` and
+`mxcli docker check` in place of the one `verify --apply` line: `verify --apply` is those four
+in one call, with lint and mx check run against the baselines, and without baselines it
+refuses. It writes nothing when `check` fails, and a script already applied while iterating
+re-applies as a no-op. The list follows the
 project, not the mxcli version: it changes when `verify-baseline/` appears or is removed,
 at the next session start.
 
 ```
-./mxcli check change.mdl -p <AppName>.mpr --references   # syntax + references (~2s)
-./mxcli exec change.mdl -p <AppName>.mpr                 # apply
-./mxcli verify -p <AppName>.mpr                          # lint + mx check, new findings only (~10s)
+./mxcli verify --apply change.mdl -p <AppName>.mpr       # check, exec, lint, mx check: new findings only
 ./mxcli report -p <AppName>.mpr                          # scored quality report
 ./mxcli test tests/ -p <AppName>.mpr --local             # microflow tests (~30s cold, ~2s warm)
 ./mxcli run --local --watch --detach -p <AppName>.mpr    # the app, in the background; then `run wait`
 
 ```
 
-Each buys something the one above it cannot: [`verify`](#mxcli-verify) runs
-[`lint`](#mxcli-lint) and `mx check` against the baselines taken at bootstrap and reports
-only what the change made worse, [`report`](#mxcli-report) scores the model that `check` only proved was well-formed,
+Each buys something the one above it cannot: [`verify --apply`](#mxcli-verify) checks and
+applies the change, then runs [`lint`](#mxcli-lint) and `mx check` against the baselines taken
+at bootstrap and reports only what the change made worse, [`report`](#mxcli-report) scores the model that `check` only proved was well-formed,
 [`test`](#testing) proves behaviour that a clean build does not, and the running app
 is the only thing that proves how a page renders. `report`’s six category scores are
 comparable against the baseline taken at bootstrap — a score that fell is a finding.
@@ -42225,7 +42403,7 @@ CREATE TABLE activities_data (
     MicroflowQualifiedName  TEXT,
     ModuleName              TEXT,
     Folder                  TEXT,
-    EntityRef               TEXT,       -- create object / database retrieve / delete entity
+    EntityRef               TEXT,       -- create object / database retrieve / change / commit / delete entity
     ActionType              TEXT,       -- e.g. "RetrieveAction", "MicroflowCallAction"
     ServiceRef              TEXT,       -- called service (REST, web service, OData)
     ActionRef               TEXT,       -- operation within it, or the called microflow/nanoflow/Java/JavaScript action
