@@ -1,3 +1,7 @@
+## 2026-12-07 -- mxcli v0.35.0 @ faa1278
+- +75 / -6 lines
+- Sections changed: [Annotations](#annotations-1), [Comparing with a git ref](#comparing-with-a-git-ref), [Light and dark](#light-and-dark), [Prerequisites](#prerequisites-8), [dependencies](#dependencies), [readiness](#readiness), [security](#security-4), [ui](#ui)
+
 ## 2026-12-06 -- mxcli v0.35.0 @ 7067f7a
 - +212 / -34 lines
 - Sections changed: Also run the microflow tests (boots the app, ~30s cold), Everything, plus the quality score as one line, [mxcli verify](#mxcli-verify), [After bootstrap — the inner loop](#after-bootstrap--the-inner-loop), [Bundled Starlark Rules](#bundled-starlark-rules), [Convention Rules](#convention-rules), [Core Tables](#core-tables), [Exit codes](#exit-codes-1) (+10 more)
