@@ -1,3 +1,7 @@
+## 2026-12-08 -- mxcli v0.35.0 @ 994ab65
+- +90 / -7 lines
+- Sections changed: 3. write them back, Attach to an app you already have running — no boot at all, [Project Reports](#project-reports), [Flags](#flags-3), [Skills](#skills-2), [architecture](#architecture), [readiness](#readiness), [translations](#translations-1) (+1 more)
+
 ## 2026-12-07 -- mxcli v0.35.0 @ faa1278
 - +75 / -6 lines
 - Sections changed: [Annotations](#annotations-1), [Comparing with a git ref](#comparing-with-a-git-ref), [Light and dark](#light-and-dark), [Prerequisites](#prerequisites-8), [dependencies](#dependencies), [readiness](#readiness), [security](#security-4), [ui](#ui)
