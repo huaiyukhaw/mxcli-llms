@@ -1,3 +1,7 @@
+## 2026-12-09 -- mxcli v0.35.0 @ e4648d0
+- +100 / -18 lines
+- Sections changed: [Bundled Starlark Rules](#bundled-starlark-rules), [Convention Rules](#convention-rules), [Dev Container Contents](#dev-container-contents), [Dev Container Setup](#dev-container-setup-1), [Dev Container for existing projects](#dev-container-for-existing-projects), [Rule Categories](#rule-categories), [Setting up the dev container](#setting-up-the-dev-container), [Setting up the dev container](#setting-up-the-dev-container-1) (+2 more)
+
 ## 2026-12-08 -- mxcli v0.35.0 @ 994ab65
 - +90 / -7 lines
 - Sections changed: 3. write them back, Attach to an app you already have running — no boot at all, [Project Reports](#project-reports), [Flags](#flags-3), [Skills](#skills-2), [architecture](#architecture), [readiness](#readiness), [translations](#translations-1) (+1 more)
