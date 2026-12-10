@@ -1,3 +1,7 @@
+## 2026-12-10 -- mxcli v0.36.0 @ 83eb02c
+- +212 / -27 lines
+- Sections changed: [Blog](#blog), [Release: mxcli v0.36.0](#release-mxcli-v0360), [Architecture Rules](#architecture-rules), [Convention Rules](#convention-rules), [Performance Rules](#performance-rules), [Quality Rules](#quality-rules), [Rule Categories](#rule-categories), [Upgrading](#upgrading) (+23 more)
+
 ## 2026-12-09 -- mxcli v0.35.0 @ e4648d0
 - +100 / -18 lines
 - Sections changed: [Bundled Starlark Rules](#bundled-starlark-rules), [Convention Rules](#convention-rules), [Dev Container Contents](#dev-container-contents), [Dev Container Setup](#dev-container-setup-1), [Dev Container for existing projects](#dev-container-for-existing-projects), [Rule Categories](#rule-categories), [Setting up the dev container](#setting-up-the-dev-container), [Setting up the dev container](#setting-up-the-dev-container-1) (+2 more)
