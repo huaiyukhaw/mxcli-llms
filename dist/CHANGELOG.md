@@ -1,3 +1,7 @@
+## 2026-12-14 -- mxcli v0.37.0 @ 85e3b58
+- +97 / -24 lines
+- Sections changed: [Blog](#blog), [Release: mxcli v0.36.0](#release-mxcli-v0360), [Release: mxcli v0.37.0](#release-mxcli-v0370), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-11), [Upgrading](#upgrading-12) (+20 more)
+
 ## 2026-12-11 -- mxcli v0.35.0 @ 527561f
 - +110 / -11 lines
 - Sections changed: [Column order](#column-order), [Convention Rules](#convention-rules), [How to migrate a script](#how-to-migrate-a-script), [Performance Rules](#performance-rules), [Reference](#reference), [Rule Categories](#rule-categories), [mxcli playwright check](#mxcli-playwright-check)
