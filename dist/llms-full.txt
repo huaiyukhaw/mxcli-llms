@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.37.0 @ 85e3b58
-Generated: 2026-12-14T16:45:19Z
+Version:   mxcli v0.38.0 @ 503ba05
+Generated: 2026-12-15T21:06:13Z
 
 ---
 
@@ -9435,7 +9435,11 @@ LOG WARNING 'Unexpected status: ' + $Order/Status;
 
 The string form **is** accepted outside comparisons — in a `CREATE`/`CHANGE` member
 value, an attribute `DEFAULT`, and an XPath constraint (where enums live as strings at
-the database level). The qualified form works everywhere, so prefer it.
+the database level). The qualified form works everywhere, so prefer it. A member value
+works because exec rewrites the bare literal to the qualified value, so it must be one
+of the enumeration’s value names: `Status = 'Drafft'` is stored as
+`Sales.OrderStatus.Drafft` and fails the build with **CE1613**, which `mxcli check -p`
+reports as E001 with the valid values.
 
 ### [Complex Conditions](#complex-conditions)
 
@@ -21545,8 +21549,17 @@ FAIL  the board is 81 squares
 ```
 
 A test with several `@expect` lines passes only when every one of them holds, and
-it reports the first that does not. The Docker / `--legacy-runner` path evaluates
-them all, and adds how many more failed — `(and 1 more failure in this test)`.
+it reports every one that does not, separated by `;` . A single assertion joined
+with `and` / `or` reports each comparison it can type:
+
+```
+FAIL  totals
+      expected $A = 3 and $B = 2, actual: $A = 3, $B = 5; expected $C = 1, actual: 0
+
+```
+
+The Docker / `--legacy-runner` path reports the first failure and adds how many
+more failed — `(and 1 more failure in this test)`.
 
 `@expect` cannot be combined with `@throws`: a body expected to fail produces no
 result to assert on, so the combination is refused rather than ignored.
@@ -24173,6 +24186,12 @@ not just headless checks.
   filesystems — without it, change detection takes tens of seconds. The loop
   re-bundles **only when the edit touched client source**: a microflow/entity edit
   skips the bundle and just hot-reloads.
+
+**An app that bundles with rspack** (its deploy writes `web/rspack.config.mjs`
+rather than `web/rollup.config.mjs`, as a Studio Pro 11.12.4 Beta deploy does) is
+bundled with mxbuild’s rspack runner instead. Under `--watch` it is re-bundled by a
+one-shot run after each build that touched client source (~2 s), because that
+runner pauses after every bundle until Studio Pro tells it to continue.
 
 **Mendix 11.14+ bundles the client itself**, so there is no rollup step to run and
 no bundler to keep hot — `run --local` prints a line saying so and skips it. Both
@@ -47226,6 +47245,29 @@ $R = call rest service post 'https://example.com/items' (
 ) returns String;
 
 ```
+### [MDL-TEMPLATE03: A message template argument that is not a String](#mdl-template03-a-message-template-argument-that-is-not-a-string)
+
+```
+show message template argument {1} is Integer, not a String, which the build refuses with
+CE0117 "Error(s) in expression"; convert it with toString($amount) [MDL-TEMPLATE03]
+
+```
+
+**Cause:** Each argument of a `show message`, `log` or `validation feedback` template must
+evaluate to a String; Mendix does not convert it. An Integer, Decimal, Boolean or DateTime
+argument fails the build with CE0117 at the activity (measured on 11.12.8 for all three,
+ako/mxcli#1397). `check` refuses an argument whose kind the script states — a literal, a
+parameter, a declared variable, a built-in’s result. One it cannot type without a project, such
+as an attribute path, passes. A Java action’s text-template argument is not affected: it
+carries its own type.
+
+**Solution:** Convert the value: `toString(…)`, `formatDecimal(…)` or `formatDateTime(…)`,
+and `getCaption(…)` for an enumeration:
+
+```
+show message 'Count: {1}' type Information with ({1} = toString($Amount));
+
+```
 ### [MDL-REGEX01: A regular expression that ends in a lone backslash](#mdl-regex01-a-regular-expression-that-ends-in-a-lone-backslash)
 
 ```
@@ -47646,6 +47688,7 @@ News, release announcements, and demos from the mxcli team.
 
 | Date | Post |
 | --- | --- |
+| December 15, 2026 | [Release: mxcli v0.38.0](#release-mxcli-v0380) |
 | December 13, 2026 | [Release: mxcli v0.37.0](#release-mxcli-v0370) |
 | December 9, 2026 | [Release: mxcli v0.36.0](#release-mxcli-v0360) (withdrawn) |
 | December 3, 2026 | [Release: mxcli v0.35.0](#release-mxcli-v0350) |
@@ -47661,13 +47704,64 @@ News, release announcements, and demos from the mxcli team.
 | October 11, 2026 | [Release: mxcli v0.26.0](#release-mxcli-v0260) |
 | April 23, 2026 | [Introducing mxcli](#introducing-mxcli) |
 
+# [Release: mxcli v0.38.0](#release-mxcli-v0380)
+
+*December 15, 2026*
+
+v0.38.0 is about **a `check` you can trust: if it passes, `exec` and the build should too**.
+
+## [What’s new](#whats-new)
+
+**`check` catches what used to fail later.** A long list of mistakes passed `check` and then failed `exec`, often after the statements before it had already been written, or failed `mx check` at build time. `check` now reports each of them:
+
+- **Names that do not exist:** a misspelt variable or function in a call argument, a show page parameter, a condition, a `filter`/`find` predicate or a `reduce`, plus an undefined list given to `count` or `union`. A test now covers every expression slot of every statement, so a new statement cannot slip through.
+- **References that do not exist:** a page’s layout, a mapping named by an import, export or REST call, a mapping’s JSON path, a retrieve over a missing association, and a misspelt member in a `grant` on an entity the script itself declares.
+- **Types the build refuses:** an enumeration given or compared with a String, a REST call’s Timeout that is not an Integer, `millisecondsBetween` stored in an Integer (it returns a Decimal), a message template argument that is not a String, and `<>` in an expression (Mendix writes `!=`).
+- **Roles:** a bare role in `Visible: roles (…)` is now qualified with the page’s module, and a role that module lacks is refused.
+
+**Test scripts get the same treatment.** `check` now resolves the names in `@expect`, the entities and attributes in a `@verify` query, and the `@setup` microflows. A misspelt tag such as `@expekt` used to be dropped silently, leaving a test that always passed; now it is an error with a did-you-mean. When a test fails, it reports every failed `@expect` and the value of each part of a combined one.
+
+**`run --local`.** Apps whose web client is built with rspack (seen from a Studio Pro 11.12.4 beta) are now bundled. Under `--watch`, a change to the app’s Java now always restarts the runtime, so the new class is loaded.
+
+**Working offline.** `mxcli new`, `setup mxbuild` and `setup mxruntime` now use a version you already have installed or cached before asking the Mendix CDN, so they work on a machine without internet access.
+
+**`diff` hides less.** A change to project or module security settings is shown next to changes to its members, the navigation document no longer fails to diff, and `diff-local` no longer stops silently at 10,000 lines.
+
+**Smaller things.** `theme apply` lists the files it removes, also with `--dry-run`. Executing a script with hundreds of pages is faster. A mapping value with a converter microflow stores the right type, a message definition accepts an association to another module, and MPR018 knows the System and Marketplace modules.
+
+**Windows.** The full Docker, tunnel and test-runner test suites now run on Windows in CI. Doing so found and fixed a widget definition that could be truncated while open, and a path check in archive extraction (see the changelog’s Security section).
+
+## [Upgrading](#upgrading)
+
+Download the `v0.38.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.38.0):
+
+```
+curl -fsSL -o mxcli \
+  https://github.com/mendixlabs/mxcli/releases/download/v0.38.0/mxcli-linux-amd64
+chmod +x mxcli && sudo mv mxcli /usr/local/bin/
+
+```
+
+Then refresh a project’s skills and commands with `mxcli init --sync-skills`.
+
+Breaking changes:
+
+- **An unknown test annotation tag makes the test an ERROR.** Only `@test`, `@expect`, `@verify`, `@setup`, `@cleanup` and `@throws` exist. `@teardown` and `@skip` never did, though the skill used to list them.
+
+Other behaviour changes:
+
+- `check` refuses more. Each new refusal is something that already failed in `exec` or in `mx check`, so a script that builds today keeps passing. A bare enumeration value name given to an enumeration attribute (`change $T (Status = 'Open')`) is now accepted, as long as the enumeration has that value.
+- `theme apply` reports a shared file that only loses a theme’s block as “updated”, not “removed”.
+
+Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHANGELOG.md)
+
 # [Release: mxcli v0.37.0](#release-mxcli-v0370)
 
 *December 13, 2026*
 
 v0.37.0 is about **round trips that keep what Studio Pro stores, and a `check` that catches more of what `mx check` would refuse**.
 
-## [What’s new](#whats-new)
+## [What’s new](#whats-new-1)
 
 **More survives a round trip.** Rebuilding a document from its own `describe` output used to lose things Studio Pro had stored. These are now written, described and kept:
 
@@ -47705,7 +47799,7 @@ v0.37.0 is about **round trips that keep what Studio Pro stores, and a `check` t
 
 **Safer `exec` and `fix`.** Recovering an interrupted `exec` now restores only the project it belongs to, and never runs while Studio Pro has the project open. This is a security fix: v0.36.0 could act on files outside the project, and was withdrawn for it. `exec` with a relative `-p` works again on MPR v2 projects. Every `fix` command that writes now takes the project’s write lock, so two runs can no longer corrupt a project.
 
-## [Upgrading](#upgrading)
+## [Upgrading](#upgrading-1)
 
 Download the `v0.37.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.37.0):
 
@@ -47739,7 +47833,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.36.0 is about **looking at the running app, a `lint` that reads more like a design review, and an `exec` that is all or nothing even when it is killed**.
 
-## [What’s new](#whats-new-1)
+## [What’s new](#whats-new-2)
 
 **`mxcli report ui` measures the pages of the running app.** It loads each page in a headless browser and reads it as it is painted, not as the model describes it:
 
@@ -47767,7 +47861,7 @@ v0.36.0 is about **looking at the running app, a `lint` that reads more like a d
 
 **Fixes worth knowing.** A Data Grid 2 page no longer crashes `mx check` on Mendix 9.24, the native Image widget stores its image, and changing a pluggable widget whose package has gained a property now clears its CE0463. `describe` no longer cuts short an XPath constraint with arithmetic, and `create or modify` of a published REST service keeps each resource’s documentation. On Windows, `run --local` uses the `mx` and runtime of the mxbuild it builds with, and catalog and cache files are no longer left open.
 
-## [Upgrading](#upgrading-1)
+## [Upgrading](#upgrading-2)
 
 Download the `v0.36.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.36.0):
 
@@ -47799,7 +47893,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.35.0 is about **`check` refusing what the build would refuse, and round trips that keep more of a Studio Pro flow**.
 
-## [What’s new](#whats-new-2)
+## [What’s new](#whats-new-3)
 
 **`check` closes much of its gap to MxBuild.** A long run of fixes under one issue (#1258) moves mistakes that used to pass `check -p` and `exec` and then fail MxBuild 11.16.1 into `check` errors, each naming the CE code the build would give. They span the whole model:
 
@@ -47822,7 +47916,7 @@ v0.35.0 is about **`check` refusing what the build would refuse, and round trips
 
 **Fewer hangs and slow paths.** A catalog build gives up on a document whose describe doesn’t finish within 2 minutes, instead of hanging `lint`, `report` or `search`. `alter page`, page styling and page grants no longer decode every page to find one. `describe` of a decision chain no longer doubles in time per decision under the `true-right-false-down` preset.
 
-## [Upgrading](#upgrading-2)
+## [Upgrading](#upgrading-3)
 
 Download the `v0.35.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.35.0):
 
@@ -47854,7 +47948,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.34.0 is about **Mendix 11.17, domain model diagrams that read well, and pluggable widgets judged the way Studio Pro judges them**.
 
-## [What’s new](#whats-new-3)
+## [What’s new](#whats-new-4)
 
 **Mendix 11.17.** 11.17 changed how several documents are stored, and mxcli now writes each one in the shape 11.17 reads:
 
@@ -47879,7 +47973,7 @@ v0.34.0 is about **Mendix 11.17, domain model diagrams that read well, and plugg
 
 **`check` catches more.** It refuses an entity named with a reserved word (MDL021), an aggregate over an attribute that isn’t a number, a Java action call that leaves out a required parameter, a rule call inside a larger decision condition, and a web widget on a native page. It warns about an agent `UsageType` Agent Editor doesn’t import (MDL-AGENT05) and a loop body written in canvas coordinates. `rename module` now also renames the module inside XPath constraints, expressions and view entity OQL.
 
-## [Upgrading](#upgrading-3)
+## [Upgrading](#upgrading-4)
 
 Download the `v0.34.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.34.0):
 
@@ -47916,7 +48010,7 @@ v0.33.1 is a patch release with two pluggable-widget fixes and one `brain` fix.
 
 **`brain capture --from-json` takes `accepts`, `changes` and `partly_meets`.** A batch item can now record a decision that accepts a lint finding, or changes or partly meets a requirement, in the same `<value>[:<reason>]` form the flags use.
 
-## [Upgrading](#upgrading-4)
+## [Upgrading](#upgrading-5)
 
 Download the `v0.33.1` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.33.1):
 
@@ -47937,7 +48031,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.33.0 is about **catching more before the build, native mobile apps, and four new lint rules that read your model’s design**.
 
-## [What’s new](#whats-new-4)
+## [What’s new](#whats-new-5)
 
 **Native mobile navigation and widgets.** `create navigation NativePhone { … }` creates a native navigation profile with its bottom bar, so a home page whose layout needs one no longer stops at CE6108. The bottom bar is flat and page-only, with glyph icons. Native Image, Signature, Bottom sheet and Maps widgets that mxcli creates now build without CE0463 on Native Mobile Resources 12.6.0. `check` warns about a pluggable widget on a page of the other platform (MDL-WIDGET55) and about a required widget setting left unset (MDL-WIDGET56). `describe` names a native widget by its own keyword, such as `nativegallery`.
 
@@ -47956,7 +48050,7 @@ v0.33.0 is about **catching more before the build, native mobile apps, and four 
 
 **Safer by default.** `mxcli sql` is read-only unless you pass `--write`. Parallel `mxcli exec` runs on one project take a write lock instead of losing each other’s writes. Nightly builds are published under their dated tag and can be pinned and rolled back.
 
-## [Upgrading](#upgrading-5)
+## [Upgrading](#upgrading-6)
 
 Download the `v0.33.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.33.0):
 
@@ -47986,7 +48080,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.32.0 is about **speed on large projects, and giving lint rules and the catalog much more of your model to look at**.
 
-## [What’s new](#whats-new-5)
+## [What’s new](#whats-new-6)
 
 **Large projects are much faster.** MDL parsing is several times faster: `check` of a 600-page script without a project went from 4.5 s to 0.4 s, and re-running a settled script of 600 `create or modify microflow` statements from 23.3 s to 7.5 s. Beyond the parser, `check`, `create`, `create or modify microflow` and `describe page` no longer decode the whole project to resolve one entity, one microflow or one name, and a script reads each document once instead of once per statement. A `check` of five statements on a project of 5,373 units dropped from 2.0 s to 0.9 s. `make bench` and a nightly benchmark with a trend and an alert now watch for regressions.
 
@@ -48006,7 +48100,7 @@ v0.32.0 is about **speed on large projects, and giving lint rules and the catalo
 
 **Round trips that leave things alone.** Many pages and flows that `describe` → `exec` used to rewrite, or refuse, now come back unchanged: icon images, a data view’s “no entity” message, a check box’s label position, a JavaScript action’s indentation, documentation holding `*/`, and a flow written by an earlier release.
 
-## [Upgrading](#upgrading-6)
+## [Upgrading](#upgrading-7)
 
 Download the `v0.32.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.32.0):
 
@@ -48035,7 +48129,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.31.0 is about **publishing your app’s microflows as an MCP server, and keeping secrets off the command line**.
 
-## [What’s new](#whats-new-6)
+## [What’s new](#whats-new-7)
 
 **Publish microflows as an MCP server.** `create published mcp service` writes the MCP Server 5.x document that Agent Editor starts when the app starts. Each `tool` block exposes one microflow to external agents:
 
@@ -48081,7 +48175,7 @@ mxcli run --local -p app.mpr \
 
 **`check` catches more before the build.** A case difference in an image reference, a `drop` or `alter` of a document that doesn’t exist, and many smaller cases that `exec` or mxbuild would refuse are now reported by `check --references`. `mxcli test --local` starts every run on an empty test database, recovers when `mxbuild --serve` stops answering, and repeats a failed build’s errors above the summary line.
 
-## [Upgrading](#upgrading-7)
+## [Upgrading](#upgrading-8)
 
 Download the `v0.31.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.31.0):
 
@@ -48109,7 +48203,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.30.0 is about **catching before the build what would fail at build time or in production, and merging Mendix models from the command line**.
 
-## [What’s new](#whats-new-7)
+## [What’s new](#whats-new-8)
 
 **Merge branches outside Studio Pro.** `git merge` can’t merge a Mendix model. The `.mpr` is SQLite and every `.mxunit` is BSON, so two branches that both change the model always conflict. `mxcli git merge <ref>` runs Studio Pro’s own merge engine (`mx merge`), which also works in a Linux devcontainer:
 
@@ -48137,7 +48231,7 @@ Whatever the engine resolves is committed as a normal merge commit with Studio P
 
 **Faster on large projects.** A catalog refresh after a save rebuilds only what the save changed, and no longer re-reads every widget package. `describe` decodes the one document it shows instead of every document of its type.
 
-## [Upgrading](#upgrading-8)
+## [Upgrading](#upgrading-9)
 
 Download the `v0.30.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.30.0):
 
@@ -48165,7 +48259,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.29.0 is about **writing what your project’s own Mendix version stores, and committing it the way Studio Pro does**. A statement your Mendix 9 or 10 project can’t store is now refused at check time, before it can leave you with a project Studio Pro won’t open. And a team that commits with plain git can keep its history in the shape Studio Pro expects.
 
-## [What’s new](#whats-new-8)
+## [What’s new](#whats-new-9)
 
 **Commit the way Studio Pro does.** Studio Pro’s *Commit* does more than `git commit`: it keeps the contents hashes in step, leaves out the files a Mendix repository never ships, and attaches the `mx_metadata` note it uses for its version check and history. `mxcli git commit` does all of that in one line:
 
@@ -48194,7 +48288,7 @@ A new warning, MDL-WF20, catches a user task whose page has no way to complete o
 
 **`check` catches more of what `mx check` would refuse.** Examples are a property the widget doesn’t take (`Caption:` on a text box), a member the entity lacks, a duplicate member name on an inheritance chain, an unknown `[%UserRole_X%]`, and Java action types that can’t be stored. Renames and moves of constants, enumerations and attributes now update the expressions and XPath constraints that refer to them. `diff-local` also shows every change, settings and grants included.
 
-## [Upgrading](#upgrading-9)
+## [Upgrading](#upgrading-10)
 
 Download the `v0.29.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.29.0):
 
@@ -48220,7 +48314,7 @@ Full changelog: [CHANGELOG.md](https://github.com/mendixlabs/mxcli/blob/main/CHA
 
 v0.28.0 is about **changing one thing without restating the rest**. You can now edit a menu item, a REST operation or a single widget in place, and a flow can take a reworded note or decision caption without being rebuilt.
 
-## [What’s new](#whats-new-9)
+## [What’s new](#whats-new-10)
 
 **Edit menus in place.** Adding one menu item used to mean restating the whole menu. Now:
 
@@ -48246,7 +48340,7 @@ Items are addressed by their caption path, and mxcli never guesses. An address t
 
 **Security.** The deprecated v1 BSON driver is gone, so mxcli now runs on `mongo-driver/v2` alone, and a test stops it from coming back. Go moves to 1.27.3, and the npm advisories in the bundled widget and the VS Code extension are cleared.
 
-## [Upgrading](#upgrading-10)
+## [Upgrading](#upgrading-11)
 
 Download the `v0.28.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.28.0):
 
@@ -48280,7 +48374,7 @@ New to mxcli? The poster puts all of mxcli and MDL on one page.
 
 **[Open the interactive poster](poster/mxcli-language-poster.html)**. Zoom into any panel, or step through it as a 19-panel tour.
 
-## [What’s new](#whats-new-10)
+## [What’s new](#whats-new-11)
 
 **All-or-nothing `exec`.** Before, a statement that failed at write time left every statement before it in place: a created module stayed, and a `drop` ahead of the failing `create` was not undone. Now mxcli backs up the `.mpr` and every unit file a run touches before the first write, and restores them if anything fails. The message reads “Nothing was written: statement N was rolled back”.
 
@@ -48296,7 +48390,7 @@ New to mxcli? The poster puts all of mxcli and MDL on one page.
 
 **Security.** The MongoDB BSON driver is upgraded for the October 2026 advisories, which release scanners flagged on the published binaries.
 
-## [Upgrading](#upgrading-11)
+## [Upgrading](#upgrading-12)
 
 Download the `v0.27.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.27.0):
 
@@ -48327,7 +48421,7 @@ All of mxcli and MDL on one page: the idea, getting started with the bootstrap p
 
 **[Open the interactive poster](poster/mxcli-language-poster.html)**. Zoom into any panel, or step through it as a 19-panel tour.
 
-## [What’s new](#whats-new-11)
+## [What’s new](#whats-new-12)
 
 **Documents that survive Studio Pro’s merge.** Mendix’s merge and diff engine compares an element’s property *names* between two revisions and throws when they differ. So when mxcli left out a key, or wrote one the project’s Mendix version doesn’t have, the document became unmergeable the first time Studio Pro saved it, even though `mx check`, the build and the runtime were all green. Every element mxcli writes now carries exactly the property set Studio Pro writes for that version. The set comes from a table measured with `mx convert` across Mendix 10.24, 11.6 and 11.12–11.15. For a project an older mxcli already wrote to, run:
 
@@ -48347,7 +48441,7 @@ mxcli fix property-sets -p app.mpr
 
 **The dev loop.** `mxcli run --local --detach` runs the app as a background service, and `mxcli playwright check` gives a text verdict for a list of pages in one call. `run --local` and `test --local` also work on Windows without Developer Mode, including domain model changes under `--watch`.
 
-## [Upgrading](#upgrading-12)
+## [Upgrading](#upgrading-13)
 
 Download the `v0.26.0` binary for your platform from the [release page](https://github.com/mendixlabs/mxcli/releases/tag/v0.26.0):
 

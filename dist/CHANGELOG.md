@@ -1,3 +1,7 @@
+## 2026-12-15 -- mxcli v0.38.0 @ 503ba05
+- +122 / -28 lines
+- Sections changed: [Blog](#blog), [Release: mxcli v0.38.0](#release-mxcli-v0380), [IF / ELSE](#if--else), [Pages render in the browser](#pages-render-in-the-browser), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-11) (+25 more)
+
 ## 2026-12-14 -- mxcli v0.37.0 @ 85e3b58
 - +97 / -24 lines
 - Sections changed: [Blog](#blog), [Release: mxcli v0.36.0](#release-mxcli-v0360), [Release: mxcli v0.37.0](#release-mxcli-v0370), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-11), [Upgrading](#upgrading-12) (+20 more)
