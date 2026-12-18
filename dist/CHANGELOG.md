@@ -1,3 +1,7 @@
+## 2026-12-18 -- mxcli v0.38.0 @ 138e41a
+- +201 / -13 lines
+- Sections changed: [Convention Rules](#convention-rules), [Core Tables](#core-tables), [Core Tables](#core-tables-1), [Description](#description-34), [Description](#description-36), [Feature Availability Matrix](#feature-availability-matrix), [Full Refresh Tables](#full-refresh-tables), [Layout Widgets](#layout-widgets-1) (+6 more)
+
 ## 2026-12-15 -- mxcli v0.38.0 @ 503ba05
 - +122 / -28 lines
 - Sections changed: [Blog](#blog), [Release: mxcli v0.38.0](#release-mxcli-v0380), [IF / ELSE](#if--else), [Pages render in the browser](#pages-render-in-the-browser), [Upgrading](#upgrading), [Upgrading](#upgrading-1), [Upgrading](#upgrading-10), [Upgrading](#upgrading-11) (+25 more)
