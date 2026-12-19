@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.38.0 @ 138e41a
-Generated: 2026-12-18T07:40:55Z
+Version:   mxcli v0.38.0 @ 7e86e5e
+Generated: 2026-12-19T07:21:22Z
 
 ---
 
@@ -754,7 +754,7 @@ mxcli setup mxbuild -p your-app.mpr
 
 **“CGO not available”** – mxcli uses pure Go SQLite. No C compiler needed. If you see CGO errors, ensure you’re using the official pre-built binary or a `make build` from source.
 
-**“refusing to write …: Studio Pro has this project open”** – Close the project in Studio Pro before running mxcli write commands, then reopen it. Studio Pro does not reload the model from disk, so its next save would silently discard mxcli’s changes. If Studio Pro is not running, the `.mpr.lock` was left behind by a crash: delete it, or pass `--force` to `exec`.
+**“refusing to write …: Studio Pro has this project open”** – Close the project in Studio Pro before running mxcli write commands, then reopen it. Studio Pro does not reload the model from disk, so its next save would silently discard mxcli’s changes. If Studio Pro is not running, the `.mpr.lock` was left behind by a crash: delete it, or pass `--force` to `exec`. The message names the process the lock file records and says whether it is still running on this machine.
 
 **Studio Pro converts a project made with `mxcli new` the first time it opens it** – Expected, once. The template `mx create-project` ships can be one Studio Pro conversion behind the Studio Pro of the same version (11.16.1 adds a setup conversion and a `SetupSettings` unit that `mx` does not write), so the first open prompts and converts. Let it, and commit the result on its own before other changes, so it does not land in the diff of your first real one.
 
@@ -11121,6 +11121,7 @@ CONTAINER cCard (Class: 'card mx-spacing-top-large') {
 | `Class` | CSS class names | `Class: 'card p-3'` |
 | `Style` | Inline CSS styles | `Style: 'padding: 16px;'` |
 | `DynamicClasses` | Runtime-computed CSS classes (expression; stacks on `Class`) | `DynamicClasses: if $currentObject/IsActive then 'is-active' else ''` |
+| `TabIndex` | Keyboard tab order of a built-in widget; `0` (the default) follows document order | `TabIndex: 2` |
 | `DesignProperties` | Design property values | `DesignProperties: ('Spacing top': 'Large')` |
 
 ### [CUSTOMCONTAINER](#customcontainer)
@@ -11817,6 +11818,7 @@ These properties are shared across many widget types:
 | `Class` | CSS class names | `Class: 'card p-3'` |
 | `Style` | Inline CSS styles | `Style: 'margin-top: 8px;'` |
 | `DynamicClasses` | Runtime-computed CSS classes (expression; stacks on `Class`) | `DynamicClasses: if $currentObject/IsActive then 'is-active' else ''` |
+| `TabIndex` | Keyboard tab order of a built-in widget; `0` (the default) follows document order | `TabIndex: 2` |
 | `DesignProperties` | Atlas design properties | `DesignProperties: ('Spacing top': 'Large', 'Full width': ON)` |
 | `Visible` | Visibility expression | `Visible: '$showSection'` |
 | `Editable` | Editability: `Always`, `Never`, `true`/`false`, or a condition expression (bare or quoted) | `Editable: Never` |
@@ -12189,6 +12191,7 @@ ALTER PAGE Module.EditPage {
 | `Class` | CSS class names | `SET (Class: 'card p-3') ON cMain` |
 | `Style` | Inline CSS | `SET (Style: 'margin: 8px;') ON cBox` |
 | `DynamicClasses` | Runtime-computed CSS classes | `SET (DynamicClasses: if $currentObject/IsActive then 'is-active' else '') ON cMain` |
+| `TabIndex` | Keyboard tab order of a built-in widget | `SET (TabIndex: 2) ON cMain` |
 | `Editable` | Editability: `Always`, `Never`, or a bare condition expression (the quoted form is refused in `SET`) | `SET (Editable: Never) ON txtEmail` |
 | `Visible` | Visibility expression | `SET (Visible: '$showField') ON txtPhone` |
 | `Name` | Widget name | `SET (Name: 'txtFullName') ON txtName` |
@@ -14207,11 +14210,11 @@ How far each language is, per module and document, and which translations lost a
 ## [Statements](#statements)
 
 ```
-DESCRIBE TRANSLATIONS [IN <Module> | WITHOUT MARKETPLACE] FOR <lang>;
+DESCRIBE TRANSLATIONS [IN <Module>[.<Document>] | WITHOUT MARKETPLACE] FOR <lang>;
 
-CREATE            TRANSLATIONS [IN <Module> | WITHOUT MARKETPLACE] FOR <lang> ( '<source>' AS '<target>', ... );
-CREATE OR MODIFY  TRANSLATIONS [IN <Module> | WITHOUT MARKETPLACE] FOR <lang> ( ... );
-CREATE OR REPLACE TRANSLATIONS [IN <Module> | WITHOUT MARKETPLACE] FOR <lang> ( ... );
+CREATE            TRANSLATIONS [IN <Module>[.<Document>] | WITHOUT MARKETPLACE] FOR <lang> ( '<source>' AS '<target>', ... );
+CREATE OR MODIFY  TRANSLATIONS [IN <Module>[.<Document>] | WITHOUT MARKETPLACE] FOR <lang> ( ... );
+CREATE OR REPLACE TRANSLATIONS [IN <Module>[.<Document>] | WITHOUT MARKETPLACE] FOR <lang> ( ... );
 
 ```
 
@@ -14226,6 +14229,23 @@ name.
 
 `IN <Module>` scopes both directions, and under `OR REPLACE` it **bounds the
 deletion** — without it, per-module files would wipe each other on every run.
+
+`IN <Module>.<Document>` scopes to one document — a page, snippet, microflow,
+or any other document of the module. A translation is keyed on its source text,
+so a module-wide run gives every use of `'Aantal'` the same translation, also
+where the same word means something else. Naming the document translates the new
+text where it was added and leaves the rest alone:
+
+```
+mdl 1;
+create or modify translations in MyModule.Order_Edit for en_GB (
+  'Aantal' as 'Quantity',
+);
+
+```
+
+A name that two kinds of document share in the module is refused rather than
+guessed.
 
 ### [Marketplace modules](#marketplace-modules)
 
@@ -25295,6 +25315,28 @@ Error: project check failed: exit status 1
 - **CI pipelines** – fail fast on invalid projects before spending time on a full build
 - **Iterative development** – check after each MDL script execution to catch errors early
 
+## [Keeping scratch files out of the copy](#keeping-scratch-files-out-of-the-copy)
+
+`docker check` and `docker build` copy the project to `$TMPDIR` before running
+`mx`. Build output, caches and VCS folders are left out; anything else in the
+project folder goes along — test data, screenshots, a browser profile an agent
+keeps there. A `.mxcliignore` at the project root names what to leave out as
+well, one gitignore-style pattern per line:
+
+```
+# agent scratch space
+scratch/
+/docs/media/
+*.mp4
+
+```
+
+A trailing `/` matches folders only; a `/` before the end anchors the pattern
+to the project root, otherwise it matches a name at any depth. Negation (`!`)
+and `**` are not supported and are refused. The `.mpr` and `mprcontents/` are
+copied whatever the file says. The project’s `.gitignore` is not read: a team
+may ignore a file `mx` needs because CI produces it.
+
 ## [Integration with mxcli docker build](#integration-with-mxcli-docker-build)
 
 The `mxcli docker build` command runs `mx check` automatically as a pre-build step. If the check fails, the build is aborted. You can skip this with:
@@ -25999,6 +26041,7 @@ made outside Studio Pro:
 mxcli git commit -m "Add order history page" -p app.mpr
 mxcli git commit -m "Fix stock filter" -p app.mpr --push
 mxcli git commit -m "WIP" -p app.mpr --dry-run
+mxcli git commit -m "Add Thing" -p app.mpr --tracked-only
 
 ```
 
@@ -26023,6 +26066,13 @@ commit the conflict markers. `--dry-run` verifies and reports (including
 ContentsHash drift, which it does not repair — a dry run writes nothing),
 and reports what it would commit without committing. It stages into a copy of
 the index, so whatever you had staged is left exactly as it was.
+
+`--tracked-only` stages less in step 2: the model (the `.mpr` and
+`mprcontents/`, a new document’s new unit file included), the changes to files
+git already tracks, and what you staged yourself — but no other new file. A
+scratch script left in the project folder stays out of the commit, and the run
+lists the untracked files it left out. Use it when an agent commits unattended,
+where nobody reads the `--dry-run` listing.
 
 ## [Merging branches: `mxcli git merge`](#merging-branches-mxcli-git-merge)
 
@@ -27397,6 +27447,7 @@ It is quiet when everything is already current.
 | --- | --- | --- |
 | Skills | `.ai-context/skills/` and `.claude/skills/` | skill directories mxcli does not ship |
 | Lint rules | the bundled rules in `.claude/lint-rules/`, while each file is a version mxcli shipped | a bundled rule you edited; any rule file under another name — your own rules |
+| Commands | the bundled slash commands in `.claude/commands/` and `.opencode/commands/` (where that tool folder exists), while each file is a version mxcli shipped; a missing one is written | a bundled command you edited (reported on the first sync by a new mxcli; delete it to take the current version); any command under another name |
 | `CLAUDE.md`, `AGENTS.md` | the part between the `<!-- mxcli:begin … -->` and `<!-- mxcli:end -->` markers | everything outside the markers; a file that does not exist is not created |
 | Version stamp | `.ai-context/mxcli-tooling.json` | — |
 
@@ -30573,7 +30624,7 @@ ALTER ENTITY Sales.Customer
 ## [Notes](#notes-6)
 
 - Each `ALTER ENTITY` statement performs a single operation. Chain multiple statements for multiple changes.
-- `RENAME ATTRIBUTE` updates references in microflows, pages and access rules, and rewrites XPath constraints. It does not rewrite microflow expressions (`$obj/Attr`); use `LIST IMPACT OF` to find the documents to check, or build and read the CE0117s.
+- `RENAME ATTRIBUTE` updates references in microflows, pages and access rules, rewrites XPath constraints, and rewrites flow expressions (`$obj/Attr`, `$currentObject/Attr` in a list operation) where the path provably reaches the renamed entity or a specialization of it. An expression whose path cannot be resolved is listed and left unchanged. Message definition members exposing the attribute keep their exposed name and follow the attribute’s new name (no CE6524). Page and snippet expressions (conditional visibility, text templates) are not rewritten; use `LIST IMPACT OF` to find the documents to check.
 - `DROP` removes the attribute’s validation rules and index entries automatically.
 
 ## [See Also](#see-also-58)
@@ -31556,6 +31607,15 @@ against the flow as stored before any operation runs.
 
 A fragment is written exactly as the same statements are in `CREATE MICROFLOW`, between `BEGIN` and `END`.
 
+Layout lines work in a fragment as they do there. Without `@position` the
+fragment is placed in the gap it is inserted into, and what follows moves along
+when it does not fit. With `@position` on its first statement it is drawn where
+stated, and what follows moves along when the fragment would be drawn over it;
+a stated position on top of an activity that stays (the one the fragment
+follows, say) is refused. `@anchor(to: …)` on the first statement and
+`@anchor(from: …)` on the last set the sides of the two connectors the splice
+draws into and out of the fragment.
+
 ### [Editing an activity](#editing-an-activity)
 
 `REPLACE` by one activity of the same kind — the same action, with a
@@ -31620,6 +31680,15 @@ added, removed, reordered or changed inside a loop body is spliced; under
 makes it — for a decision inside a loop body, `REPLACE BODY OF` that loop.
 Re-running the script that created a flow after another script spliced a
 decision into it takes that decision out again, when it has the shape above.
+
+A decision whose two paths both end — each reaches a `return` or a `raise error` without rejoining the other, as a guard `if … then return; end if` and
+the rest of the flow do — which the script now states as one of its paths
+alone (“this check is no longer needed”), is taken out too: the path the script keeps stays
+as stored, element IDs and positions included, and the other path goes with
+the decision. The path kept is the one sharing more statements with the
+script; a script that shares as much with both is refused, as it does not say
+which (ako/mxcli#3173). `alter` has no statement for this: write the flow as
+it should read and run it with `create or modify`.
 
 A statement changed where it stands edits its stored activity, as above, and
 so does each of several adjacent statements changed in their own places. The
@@ -31988,6 +32057,7 @@ AS $$ return false; $$;
 ## [Synopsis](#synopsis-33)
 
 ```
+[ @excluded ]
 CREATE [ OR MODIFY ] JAVASCRIPT ACTION module.Name [ FOLDER 'folder_path' ] ( parameters )
     RETURNS type [ AS $return_name ]
     [ EXPOSED AS 'caption' IN 'category' ]
@@ -32046,6 +32116,16 @@ on `CREATE OR MODIFY` keeps what is stored. See
 
 The optional `PLATFORM` clause restricts where the action runs: `Web`, `Native`,
 `Hybrid`, or `All`. When omitted it defaults to **Web**.
+
+### [Excluded Actions](#excluded-actions)
+
+`@excluded` before `CREATE` excludes the action from the project, as Studio Pro’s
+**Exclude from project** does. DESCRIBE prints it for an excluded action, so its
+output re-executes to the same state. On `CREATE OR MODIFY` an omitted
+`@excluded` keeps the stored exclusion; it does not include the action again.
+
+A call to an excluded action fails the build with CE1613, and
+`check --references` reports it.
 
 ### [Exposed Actions](#exposed-actions-1)
 
@@ -32449,6 +32529,7 @@ These properties are available on most widget types:
 | `Class` | CSS class names | `Class: 'card mx-spacing-top-large'` |
 | `Style` | Inline CSS | `Style: 'padding: 16px;'` |
 | `DynamicClasses` | Runtime-computed CSS classes (expression; stacks on `Class`) | `DynamicClasses: if $currentObject/IsActive then 'is-active' else ''` |
+| `TabIndex` | Keyboard tab order of a built-in widget; `0` (the default) follows document order | `TabIndex: 2` |
 | `Editable` | Edit control: `Always`, `Never`, or a condition expression (bare or quoted) | `Editable: NEVER` or `Editable: $currentObject/Locked = false` |
 | `Visible` | Visibility expression | `Visible: '$showField'` |
 | `DesignProperties` | Atlas design properties | `DesignProperties: ('Spacing top': 'Large')` |
@@ -34110,10 +34191,10 @@ GRANT READ (EmployeeNo) ON ENTITY Docs.Employee TO Docs.Viewer;
 
 ```
 -- Entity access (full -- removes entire rule)
-REVOKE ALL ON ENTITY module.Entity FROM module.Role [, ...]
+REVOKE ALL ON ENTITY module.Entity FROM module.Role [, ...] [WHERE [xpath]]
 
 -- Entity access (partial -- downgrades specific rights)
-REVOKE rights ON ENTITY module.Entity FROM module.Role [, ...]
+REVOKE rights ON ENTITY module.Entity FROM module.Role [, ...] [WHERE [xpath]]
 
 -- Microflow access
 REVOKE EXECUTE ON MICROFLOW module.Name FROM module.Role [, ...]
@@ -34134,6 +34215,8 @@ Removes previously granted access rights from module roles. Each form is the cou
 The entity revoke mirrors the entity grant: rights first, then `ON ENTITY`, then the roles after `FROM`. `REVOKE ALL` removes the entire entity access rule for the specified module roles on the entity. The older form with the role first, `REVOKE module.Role ON module.Entity [( rights )]`, still parses and warns `MDL-DEPR082`; `mxcli fmt --upgrade` rewrites it.
 
 With a rights list, performs a **partial revoke**: `REVOKE READ (x)` sets member x to no access. `REVOKE WRITE (x)` downgrades member x from ReadWrite to ReadOnly. `REVOKE CREATE` and `REVOKE DELETE` remove the structural permission. The access rule itself is preserved.
+
+A role can hold several rules, one per XPath constraint. Without `WHERE` a revoke applies to every rule of the named roles. With `WHERE [xpath]` it applies only to the rule whose constraint is that XPath — compared as `GRANT` compares it, so line breaks and spacing outside string literals do not matter. That is how one rule’s XPath is changed: revoke that rule, then grant the new one. Re-run, the revoke finds no such rule and reports `nothing to revoke`.
 
 ### [Microflow Access](#microflow-access-3)
 
@@ -34187,6 +34270,15 @@ Partial revoke – downgrade write to read-only:
 
 ```
 REVOKE WRITE (Email) ON ENTITY Shop.Customer FROM Shop.User;
+
+```
+
+Change the XPath of one of a role’s rules, keeping its others:
+
+```
+mdl 1;
+REVOKE ALL ON ENTITY Shop.Order FROM Shop.Agent WHERE [Total > 0];
+GRANT READ * ON ENTITY Shop.Order TO Shop.Agent WHERE [Total > 0 or Region = 'A'];
 
 ```
 
@@ -37235,7 +37327,7 @@ CREATE [ OR MODIFY ] BUSINESS EVENT SERVICE module.Name
     EventNamePrefix: 'prefix'
 )
 {
-    MESSAGE MessageName ( attr: Type [, ...] ) {
+    MESSAGE MessageName ( [ Channel: 'channel_id', ] attr: Type [, ...] ) {
         PUBLISH ( Entity: module.PBE_Entity ) ;
         SUBSCRIBE ( Entity: module.CBE_Entity [, Microflow: module.Handler] ) ;
     } ;
@@ -37261,6 +37353,26 @@ The service declaration includes two required properties:
 
 - **ServiceName** – The logical service name used for event routing on the Mendix Business Events broker.
 - **EventNamePrefix** – A prefix prepended to message names to form the fully qualified event name. Can be empty (`''`).
+
+### [Message Channel](#message-channel)
+
+Each message of a published service is stored in a channel, and the channel id is what the
+BusinessEvents module names the Kafka topic after:
+`[<ByokTopicPrefix>.]businessevents.<channel id>.<EventBrokerSpace>`. Other apps subscribe to
+that topic, so the id must not change once the service is deployed.
+
+`Channel: 'channel_id'` in a message’s property list states it. Without it, `CREATE OR MODIFY`
+keeps the stored channel of the message of the same name, and a new message gets a freshly
+minted one (32 hex characters, the shape Studio Pro mints). `DESCRIBE` prints the channel of
+every message, so the described statement reproduces the topics when it is executed in
+another project, after a `DROP` and `CREATE`, or with a message renamed — each of which would
+otherwise mint a new channel and leave the subscribers of the old topic without events.
+
+- The id must be usable in a Kafka topic name: letters, digits, `.`, `_` and `-`, not empty
+  ([MDL-BE09](#mdl-be09-a-business-event-channel-that-makes-no-topic)).
+- No two messages may use one channel, in the service or in the project
+  ([MDL-BE10](#mdl-be10-two-business-event-messages-on-one-channel)).
+- A consumed service takes no `Channel:`: its channels come from the producer’s contract.
 
 ### [Message Attributes](#message-attributes)
 
@@ -37289,6 +37401,8 @@ The logical service identifier used by the Business Events broker.
 A prefix for event names. Use an empty string (`''`) for no prefix.
 [`MESSAGE MessageName`](#message-messagename)
 The name of a message within the service.
+[`Channel: 'channel_id'`](#channel-channel_id)
+Optional. The channel the message is published on; the Kafka topic is named after it.
 [`attr: Type`](#attr-type)
 An attribute definition within a message. Multiple attributes are comma-separated.
 [`PUBLISH ( Entity: … )`](#publish--entity--)
@@ -45247,7 +45361,7 @@ Modifies an existing entity without full replacement.
 | Add attribute | `ALTER ENTITY Module.Name ADD ATTRIBUTE Attr: Type [constraints];` | One action per statement |
 | Drop attribute | `ALTER ENTITY Module.Name DROP ATTRIBUTE AttrName;` |  |
 | Modify attribute | `ALTER ENTITY Module.Name MODIFY ATTRIBUTE Attr: NewType [constraints];` | Change type/constraints |
-| Rename attribute | `ALTER ENTITY Module.Name RENAME ATTRIBUTE OldName TO NewName;` | Also rewrites stored references and XPath constraints; microflow expressions are not rewritten |
+| Rename attribute | `ALTER ENTITY Module.Name RENAME ATTRIBUTE OldName TO NewName;` | Also rewrites stored references, XPath constraints and resolvable flow expressions |
 | Add index | `ALTER ENTITY Module.Name ADD INDEX [IdxName] (Col1 [ASC|DESC], ...);` | Name optional |
 | Drop index | `ALTER ENTITY Module.Name DROP INDEX IdxName;` | By index name |
 | Set documentation | `ALTER ENTITY Module.Name SET DOCUMENTATION 'text';` |  |
@@ -47099,6 +47213,54 @@ clean. A name the entity *inherits* from `BusinessEvents.PublishedBusinessEvent`
 **Solution:** rename the message attribute (e.g. `idValue`) and give the entity an attribute of
 that name. Quoting does not help: the platform checks the bare name.
 
+### [MDL-BE09: A business event channel that makes no topic](#mdl-be09-a-business-event-channel-that-makes-no-topic)
+
+```
+business event service Shop.OrderEvents, message OrderCreated: Channel 'Orders Placed!' cannot be
+part of a Kafka topic name (businessevents.<channel>.<space>): use letters, digits, '.', '_' and
+'-' only. mx check accepts it; the broker refuses the topic at run time
+
+```
+
+**Severity:** error, refusing `exec`.
+
+**Cause:** a published message’s `Channel:` is embedded verbatim in the Kafka topic the
+BusinessEvents module publishes to, `[<ByokTopicPrefix>.]businessevents.<channel>.<space>`.
+Kafka accepts only letters, digits, `.`, `_` and `-` in a topic name. Measured on mx 11.17.0 with
+BusinessEvents 3.12.1 (ako/mxcli#1407): mx check accepts any string — `Orders Placed!`, `x:y/z`
+and an empty one included — and the deployment carries it into the service’s AsyncAPI contract
+unchanged, so nothing before the running broker objects. An empty channel is refused too: it
+names no topic, and every service with one would share it.
+
+**Solution:** state the channel the producing app already uses (`describe business event service` prints it), or leave `Channel:` out and a channel is kept or minted. Studio Pro mints 32
+lowercase hex characters.
+
+### [MDL-BE10: Two business event messages on one channel](#mdl-be10-two-business-event-messages-on-one-channel)
+
+```
+business event service Shop.OrderEvents: messages OrderCreated and OrderShipped both state Channel
+'abc'. mx check accepts it; the deployment fails ("An item with the same key has already been
+added. Key: abc")
+
+```
+
+**Severity:** error, refusing `exec`.
+
+**Cause:** each channel is one topic. Measured on mxbuild 11.17.0 (ako/mxcli#1407):
+
+- two messages of **one** service on one channel pass mx check and fail
+  `mxbuild --target=deploy` with “Extension BusinessEvents deployment failed!
+  System.ArgumentException: An item with the same key has already been added. Key: ”;
+- two **services** on one channel pass mx check and deploy — each contract names the channel —
+  and the runtime then derives one topic for both, so each service’s subscribers receive the
+  other’s events.
+
+`check` sees the script; `check -p … --references` and `exec` also see every published service
+stored in the project, apart from those the script rewrites or drops.
+
+**Solution:** give each message its own channel, or leave `Channel:` out of one and a fresh one is
+minted.
+
 ### [MDL-LISTOP02: A list operation nested inside another one](#mdl-listop02-a-list-operation-nested-inside-another-one)
 
 ```
@@ -47131,6 +47293,22 @@ $n        = count $Approved;
 ```
 
 The same applies to both operands of `union`/`intersect`/`subtract`.
+
+### [MDL-ERRORATTR01: An error object’s attribute read where entity access applies](#mdl-errorattr01-an-error-objects-attribute-read-where-entity-access-applies)
+
+```
+log template {1} reads an attribute of $latestError (System.Error), but MyModule.ACT_Save
+applies entity access, and Mendix does not allow reading System.Error or System.SoapFault
+attributes there (CE0150). [MDL-ERRORATTR01]
+
+```
+
+**Cause:** a microflow with `@applyentityaccess` reads `$latestError/<attribute>` or
+`$latestSoapFault/<attribute>`, typically to log the error message in an error handler.
+Mendix refuses it at build time with CE0150.
+
+**Solution:** pass `$latestError` (the object, not its attribute) to a microflow that does not
+apply entity access and read it there, or remove `@applyentityaccess` from this microflow.
 
 ### [MDL-SET01: `set` on an object variable](#mdl-set01-set-on-an-object-variable)
 
