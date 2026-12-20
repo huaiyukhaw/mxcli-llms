@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.38.0 @ 7e86e5e
-Generated: 2026-12-19T07:21:22Z
+Version:   mxcli v0.38.0 @ b415d69
+Generated: 2026-12-20T07:30:47Z
 
 ---
 
@@ -31815,6 +31815,7 @@ DROP MICROFLOW Sales.ACT_CreateOrder;
 ## [Synopsis](#synopsis-32)
 
 ```
+[ @excluded ]
 CREATE [ OR MODIFY ] JAVA ACTION module.Name [ < T [, ...] > ] [ FOLDER 'folder_path' ] ( parameters )
     RETURNS type [ AS $return_name ]
     [ EXPOSED AS 'caption' IN 'category' ]
@@ -31879,6 +31880,15 @@ On `CREATE OR MODIFY` an omitted `EXTRA CODE` keeps the stored section, as an
 omitted `EXPOSED AS` keeps the toolbox entry; `EXTRA CODE $$ $$` clears it.
 `DESCRIBE JAVA ACTION` prints the imports a developer added and the section, so
 executing its output on another project rebuilds the same file (ako/mxcli#1702).
+
+### [Excluded Actions](#excluded-actions)
+
+`@excluded` before `CREATE` excludes the action from the project, as Studio Pro’s
+**Exclude from project** does. DESCRIBE prints it for an excluded action, so its
+output re-executes to the same state. On `CREATE OR MODIFY` an omitted
+`@excluded` keeps the stored exclusion; it does not include the action again.
+
+A call to an excluded action fails the build, and `check --references` reports it.
 
 ### [Exposed Actions](#exposed-actions)
 
@@ -32117,7 +32127,7 @@ on `CREATE OR MODIFY` keeps what is stored. See
 The optional `PLATFORM` clause restricts where the action runs: `Web`, `Native`,
 `Hybrid`, or `All`. When omitted it defaults to **Web**.
 
-### [Excluded Actions](#excluded-actions)
+### [Excluded Actions](#excluded-actions-1)
 
 `@excluded` before `CREATE` excludes the action from the project, as Studio Pro’s
 **Exclude from project** does. DESCRIBE prints it for an excluded action, so its
@@ -47627,11 +47637,25 @@ parameter, a declared variable, a built-in’s result. One it cannot type withou
 as an attribute path, passes. A Java action’s text-template argument is not affected: it
 carries its own type.
 
+The same rule applies to a page’s text-template parameters (`ContentParams`, `CaptionParams`,
+and a pluggable widget’s `<name>Params`) written as an expression, in `create page` and in
+`alter page … set`: `{1} = floor(daysBetween(…))` on a dynamic text is CE0117 at the text
+(ako/mxcli#3189). A parameter bound to an attribute (`{1} = DueDate`) is not an expression and
+may be of any type; the runtime formats it.
+
 **Solution:** Convert the value: `toString(…)`, `formatDecimal(…)` or `formatDateTime(…)`,
 and `getCaption(…)` for an enumeration:
 
 ```
 show message 'Count: {1}' type Information with ({1} = toString($Amount));
+
+```
+
+On a page, inside the widget:
+
+```
+dynamictext t (Content: '{1} days overdue',
+  ContentParams: ({1} = toString(floor(daysBetween($currentObject/DueDate, [%CurrentDateTime%])))))
 
 ```
 ### [MDL-REGEX01: A regular expression that ends in a lone backslash](#mdl-regex01-a-regular-expression-that-ends-in-a-lone-backslash)

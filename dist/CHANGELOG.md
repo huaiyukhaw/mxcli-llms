@@ -1,3 +1,7 @@
+## 2026-12-20 -- mxcli v0.38.0 @ b415d69
+- +25 / -1 lines
+- Sections changed: [Description](#description-32), [Description](#description-33), [Synopsis](#synopsis-32), [mxcli Parser Errors](#mxcli-parser-errors)
+
 ## 2026-12-19 -- mxcli v0.38.0 @ 7e86e5e
 - +188 / -10 lines
 - Sections changed: agent scratch space, [ALTER ENTITY](#alter-entity-2), [Common Widget Properties](#common-widget-properties), [Common issues](#common-issues), [Description](#description-30), [Description](#description-33), [Description](#description-34), [Description](#description-43) (+14 more)
