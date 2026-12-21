@@ -1,3 +1,7 @@
+## 2026-12-21 -- mxcli v0.38.0 @ dc491a9
+- +96 / -7 lines
+- Sections changed: Every testflow in the project that is not excluded, List them without booting, One module's testflows, or one testflow, with a JUnit report for CI, [Email](#email), [How tests execute](#how-tests-execute), [Native Mendix testflows (11.18+)](#native-mendix-testflows-1118), [OR REPLACE](#or-replace), [mxcli Parser Errors](#mxcli-parser-errors)
+
 ## 2026-12-20 -- mxcli v0.38.0 @ b415d69
 - +25 / -1 lines
 - Sections changed: [Description](#description-32), [Description](#description-33), [Synopsis](#synopsis-32), [mxcli Parser Errors](#mxcli-parser-errors)

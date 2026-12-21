@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.38.0 @ b415d69
-Generated: 2026-12-20T07:30:47Z
+Version:   mxcli v0.38.0 @ dc491a9
+Generated: 2026-12-21T08:19:07Z
 
 ---
 
@@ -8393,6 +8393,10 @@ END;
 
 `ERROR MICROFLOW Module.Name` is the other form of the last one.
 
+From Mendix 11.18 an *app* module stores every element with export level API,
+as Studio Pro does; mxcli stores API there whatever `EXPORT LEVEL` says, and
+`DESCRIBE` leaves the clause out. Only an add-on module keeps both levels.
+
 **An omitted clause preserves what is stored.** A rewrite that only changes the
 body leaves every one of them alone — the same rule as `@excluded` and
 `@applyentityaccess`. Clearing is always explicit.
@@ -9252,8 +9256,14 @@ reports a missing one as CE0166.
 - **Attachment** is a `System.FileDocument` variable, a list of them, or a
   specialization.
 - **Defaults**, which `DESCRIBE` leaves out: `SecurityType: tls`,
-  `ConnectionTimeout: 20000` (milliseconds), no `CheckServerIdentity` (it applies
-  to SSL only), no authentication.
+  `ConnectionTimeout: 20000` (milliseconds), no authentication, and the
+  project’s default for `CheckServerIdentity`. From Mendix 11.18 that default is
+  `true` for `tls` (STARTTLS) and `ssl`, as Studio Pro sets it for new actions
+  and the 11.18 upgrade sets it for existing ones; before 11.18 it is `false`,
+  and the option applies to SSL only. With `SecurityType: none` it is always
+  `false`. State `CheckServerIdentity: false` on 11.18 for a mail server with a
+  self-signed certificate, or add its certificate authority to the
+  `CACertificates` runtime setting.
 
 Studio Pro’s *Test Email* tab is an editor tool and is not part of MDL; rewriting
 the microflow stores it empty.
@@ -22401,6 +22411,63 @@ parsed out of its log. `--legacy-runner` selects this on a local run too.
 
 Both paths restore the project when they finish, and both report loudly if that
 restore fails — a modified project must never read as a clean pass.
+
+## [Native Mendix testflows (11.18+)](#native-mendix-testflows-1118)
+
+Mendix 11.18 lets you write tests in Studio Pro as **testflows**: microflow-like
+documents built around **Assert** activities. The runtime finds them in the model
+and runs them itself. `--testflows` runs them headless:
+
+```
+# Every testflow in the project that is not excluded
+mxcli test --testflows -p app.mpr
+
+# One module's testflows, or one testflow, with a JUnit report for CI
+mxcli test --testflows Sales Billing.TF_Invoice -p app.mpr --junit results.xml
+
+# List them without booting
+mxcli test --testflows --list -p app.mpr
+
+```
+
+The run boots the app the way `--local` does: the same ports, the same scratch
+database, and `--skip-build` and `--db-type` apply. It then calls the runtime’s
+development endpoint `/dev/tests_run` and stops the app afterwards. **Nothing is
+injected into the project**, so there is nothing to clean up. A name that matches
+no testflow is refused before the build, with the list of testflows. A testflow
+the runtime does not report on is an ERROR, never a pass.
+
+A failing testflow shows its Assert’s failure message. The runtime reports only
+the assertions that *fail*, so a testflow result carries no assertion count, and
+none is shown or exported.
+
+`--testflows` does not combine with `--attach`, `--watch`, `--legacy-runner`,
+`--reuse-build` or `--require-assertions`, and it takes testflow names, not test
+files. `.test.mdl` suites run as before.
+
+### [Writing testflows in MDL](#writing-testflows-in-mdl)
+
+A testflow can also be written in MDL. Its body is a microflow body plus
+`assert`:
+
+```
+create or modify testflow Sales.TF_OrderTotal
+folder 'Tests'
+begin
+  $Total = call microflow Sales.SUB_Total(Quantity = 3, Price = 2);
+  assert $Total = 6 (FailureMessage: 'Expected 6, got {1}' with ({1} = toString($Total)));
+end;
+
+```
+
+`list testflows [in Module]`, `describe testflow` and `drop testflow` work as
+they do for microflows. A testflow takes no parameters and returns nothing.
+`assert` is allowed only in a testflow: mxbuild reports CE0009 for an assert in a
+microflow, and `mxcli check` refuses it first (MDL-ASSERT01). Both need Mendix
+11.18+. `create or modify testflow` rebuilds the body as `create or modify rule`
+does, so the first run over a testflow made in Studio Pro reports it replaced, and
+later runs report it unchanged. Run `mxcli syntax microflow.testflow` for the
+full syntax.
 
 ## [Isolated Testing Pattern](#isolated-testing-pattern)
 
@@ -47508,19 +47575,21 @@ end loop;
 ### [MDL-EMAIL02 / 03: A `send email` setting Studio Pro would not allow](#mdl-email02--03-a-send-email-setting-studio-pro-would-not-allow)
 
 ```
-send email: CheckServerIdentity has no effect without SecurityType: ssl (it is TLS) [MDL-EMAIL02]
+send email: CheckServerIdentity has no effect with SecurityType: none [MDL-EMAIL02]
 send email: header name "Bad Name!" may contain only letters, digits and hyphens [MDL-EMAIL03]
 
 ```
 
-**Cause:** Studio Pro enables *Check Server Identity* only for SSL (MDL-EMAIL02),
-and restricts a custom header to a name of letters, digits and hyphens and a
+**Cause:** *Check Server Identity* checks the mail server’s certificate, so with
+`SecurityType: none` there is nothing to check (MDL-EMAIL02). It applies to SSL,
+and from Mendix 11.18 to TLS (STARTTLS) as well, where it is on by default.
+Studio Pro restricts a custom header to a name of letters, digits and hyphens and a
 single-line, non-empty value (MDL-EMAIL03). mxbuild 11.15 accepts both, which is
 why they are warnings: a script is the only way to store them, and the flag is
 ignored or the header fails only when a mail is sent.
 
-**Solution:** `SecurityType: ssl, CheckServerIdentity: true`, or drop
-`CheckServerIdentity`; rename the header, e.g.
+**Solution:** `SecurityType: tls` or `ssl` with `CheckServerIdentity: true`, or
+drop `CheckServerIdentity`; rename the header, e.g.
 `Headers: ('X-Correlation-Id': 'value')`.
 
 ### [MDL-CAPTION01: A decision with no caption and a long condition (info)](#mdl-caption01-a-decision-with-no-caption-and-a-long-condition-info)
@@ -47539,6 +47608,20 @@ this is about readability. Lint rule CONV012 reports the same on a stored model.
 **Solution:** Put a short phrase before the statement:
 `@caption 'Has stints?'`. `@caption ''` stores an empty caption on purpose and is
 not reported.
+
+### [MDL-ASSERT01: An assert outside a testflow](#mdl-assert01-an-assert-outside-a-testflow)
+
+```
+assert is a testflow activity: Mendix refuses it in a microflow (CE0009 "This action is not supported in microflows."). Move the check into a `create testflow`, or use `if … then raise error` in a microflow
+
+```
+
+**Cause:** An `assert` in a microflow or a rule, or added by `alter microflow`.
+Mendix 11.18 runs Assert activities only in testflows; measured on mxbuild 11.18.0,
+an assert in a microflow is CE0009 “This action is not supported in microflows.”
+An assert in a nanoflow is refused by the nanoflow check.
+
+**Solution:** Move the check into a testflow: `create testflow Module.TF_Name begin … assert …; end;`.
 
 ### [MDL-METRIC01 / 02: A metric name or counter increment mxbuild or the runtime refuses](#mdl-metric01--02-a-metric-name-or-counter-increment-mxbuild-or-the-runtime-refuses)
 
@@ -47642,6 +47725,12 @@ and a pluggable widget’s `<name>Params`) written as an expression, in `create 
 `alter page … set`: `{1} = floor(daysBetween(…))` on a dynamic text is CE0117 at the text
 (ako/mxcli#3189). A parameter bound to an attribute (`{1} = DueDate`) is not an expression and
 may be of any type; the runtime formats it.
+
+A page expression runs in the client, as a nanoflow does, and there `formatDecimal` takes only
+the value and `parseDecimal` only the value and an optional Decimal default: a format or language
+tag is CE0117 (ako/mxcli#3219). `check` reports it as E006 or E005, and a call to a name Mendix
+has no function for, such as `formatInteger`, as MDL044. To show a number with a fixed pattern on
+a page, fill a String attribute in a microflow, where `formatDecimal($d, '#,##0.00')` builds.
 
 **Solution:** Convert the value: `toString(…)`, `formatDecimal(…)` or `formatDateTime(…)`,
 and `getCaption(…)` for an enumeration:
