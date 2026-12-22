@@ -1,3 +1,7 @@
+## 2026-12-22 -- mxcli v0.38.0 @ 7fba720
+- +44 / -10 lines
+- Sections changed: [Core Tables](#core-tables), [Core Tables](#core-tables-1), [Description](#description-69), [Parameters](#parameters-69), [Querying Examples](#querying-examples), [mxcli Check Errors](#mxcli-check-errors)
+
 ## 2026-12-21 -- mxcli v0.38.0 @ dc491a9
 - +96 / -7 lines
 - Sections changed: Every testflow in the project that is not excluded, List them without booting, One module's testflows, or one testflow, with a JUnit report for CI, [Email](#email), [How tests execute](#how-tests-execute), [Native Mendix testflows (11.18+)](#native-mendix-testflows-1118), [OR REPLACE](#or-replace), [mxcli Parser Errors](#mxcli-parser-errors)

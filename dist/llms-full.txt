@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.38.0 @ dc491a9
-Generated: 2026-12-21T08:19:07Z
+Version:   mxcli v0.38.0 @ 7fba720
+Generated: 2026-12-22T08:23:12Z
 
 ---
 
@@ -17203,8 +17203,8 @@ WHERE ToDeleteBehavior <> 'DeleteMeButKeepReferences'
 ```
 ### [CATALOG.MICROFLOWS](#catalogmicroflows)
 
-Information about microflows, nanoflows and rules (`CATALOG.NANOFLOWS` is the
-nanoflow subset).
+Information about microflows, nanoflows, rules and testflows
+(`CATALOG.NANOFLOWS`, `CATALOG.RULES` and `CATALOG.TESTFLOWS` are the subsets).
 
 | Column | Description |
 | --- | --- |
@@ -17213,7 +17213,7 @@ nanoflow subset).
 | `ModuleName` | Module containing the microflow |
 | `QualifiedName` | Full qualified name |
 | `Folder` | Folder path within the module |
-| `MicroflowType` | `MICROFLOW`, `NANOFLOW` or `RULE` |
+| `MicroflowType` | `MICROFLOW`, `NANOFLOW`, `RULE` or `TESTFLOW` (Mendix 11.18) |
 | `ReturnType` | Return type of the microflow |
 | `ReturnVariableName` | The name the return value is given in a caller (`as $Result`), without `$`; empty when none is set |
 | `Description` | Documentation text |
@@ -17223,6 +17223,7 @@ nanoflow subset).
 | `Complexity` | McCabe cyclomatic complexity |
 | `MarkAsUsed` | 1 when Studio Pro’s “Mark as used” is set: an entry point with no inbound reference |
 | `URL` | The microflow’s URL (deep link), if any; empty for nanoflows and rules |
+| `AssertCount` | A testflow’s Assert activities, loop bodies included; 0 for every other flow |
 
 ```
 SELECT Name, ReturnType, ActivityCount, TotalActivityCount
@@ -17231,9 +17232,19 @@ WHERE ModuleName = 'Sales'
 ORDER BY Name;
 
 ```
+
+A testflow’s calls are in `CATALOG.REFS` with `SourceType = 'TESTFLOW'`, so the
+microflows a module’s tests reach are:
+
+```
+SELECT DISTINCT TargetName
+FROM CATALOG.REFS
+WHERE SourceType = 'TESTFLOW' AND RefKind = 'call';
+
+```
 ### [CATALOG.ACTIVITIES](#catalogactivities)
 
-One row per object in a microflow, nanoflow or rule body — activities, splits,
+One row per object in a microflow, nanoflow, rule or testflow body — activities, splits,
 merges, events, loops and annotations. Populated by `REFRESH CATALOG FULL`.
 
 **Loop bodies are included.** The objects inside a loop, at any depth, are rows
@@ -37851,6 +37862,7 @@ The following tables are available after a basic `REFRESH CATALOG`:
 | `CATALOG.ASSOCIATIONS` | Associations between entities |
 | `CATALOG.MICROFLOWS` | Microflows |
 | `CATALOG.NANOFLOWS` | Nanoflows |
+| `CATALOG.TESTFLOWS` | Testflows (Mendix 11.18; empty on an older project) |
 | `CATALOG.PAGES` | Pages |
 | `CATALOG.SNIPPETS` | Snippets |
 | `CATALOG.ENUMERATIONS` | Enumerations |
@@ -37860,7 +37872,7 @@ The following tables require `REFRESH CATALOG FULL`:
 
 | Table | Description |
 | --- | --- |
-| `CATALOG.ACTIVITIES` | Individual microflow/nanoflow activities |
+| `CATALOG.ACTIVITIES` | Individual microflow/nanoflow/rule/testflow activities |
 | `CATALOG.WIDGETS` | Widget instances across pages and snippets |
 | `CATALOG.REFS` | Cross-references between elements |
 | `CATALOG.PERMISSIONS` | Access rules and role permissions |
@@ -37874,7 +37886,7 @@ Column names or expressions to select. Use `*` for all columns, or specify indiv
 [**table**](#table-1)
 A catalog table name (e.g., `ENTITIES`, `MICROFLOWS`). Must be prefixed with `CATALOG.`.
 [**condition**](#condition-1)
-A SQL WHERE clause for filtering rows. Supports standard operators (`=`, `LIKE`, `IN`, `AND`, `OR`) and subqueries.
+A SQL WHERE clause for filtering rows. Supports standard operators (`=`, `LIKE`, `IN`, `NOT IN`, `AND`, `OR`) and subqueries, including `[NOT] EXISTS (…)`.
 [**column**](#column-2)
 Column to sort by. Append `ASC` (default) or `DESC` for sort direction.
 [**n**](#n)
@@ -43065,8 +43077,8 @@ CREATE TABLE ENTITIES (
 ```
 ### [MICROFLOWS](#microflows)
 
-Microflows, nanoflows and rules share one table; `NANOFLOWS` is a view of the
-nanoflow rows.
+Microflows, nanoflows, rules and testflows (Mendix 11.18) share one table;
+`NANOFLOWS`, `RULES` and `TESTFLOWS` are views of their rows.
 
 ```
 CREATE TABLE microflows_data (
@@ -43075,7 +43087,7 @@ CREATE TABLE microflows_data (
     QualifiedName       TEXT,       -- Module.Microflow
     ModuleName          TEXT,
     Folder              TEXT,
-    MicroflowType       TEXT,       -- MICROFLOW, NANOFLOW or RULE
+    MicroflowType       TEXT,       -- MICROFLOW, NANOFLOW, RULE or TESTFLOW
     Description         TEXT,
     ReturnType          TEXT,
     ReturnVariableName  TEXT,       -- "as $Var" name, without $
@@ -43084,6 +43096,7 @@ CREATE TABLE microflows_data (
     TotalActivityCount  INTEGER,    -- including loop bodies, at any depth
     Complexity          INTEGER,    -- McCabe
     Excluded            BOOLEAN,
+    AssertCount         INTEGER,    -- a testflow's Assert activities; 0 otherwise
     ProjectId           TEXT,
     SnapshotId          TEXT
 );
@@ -43464,7 +43477,6 @@ SELECT SourceType, SourceName FROM CATALOG.REFS
 WHERE RefKind = 'widget' AND TargetName = 'COMBOBOX';
 
 -- Which installed widget packages does nothing use?
--- (MDL's SELECT has no NOT EXISTS / NOT IN — use an anti-join.)
 SELECT d.MdlName, d.WidgetId FROM CATALOG.WIDGET_DEFINITIONS d
 LEFT JOIN CATALOG.REFS r ON r.TargetId = d.WidgetId AND r.RefKind = 'widget'
 WHERE r.Id IS NULL;
@@ -47064,6 +47076,28 @@ GET bookings/{id} [MDL-REST06]
 **Cause:** `create or modify published rest service` describes the whole service. An operation of the stored service that the statement does not list is deleted. That is right when the script means to remove it. It is a loss when the statement was written to add one operation and lists only that. exec used to report only “Modified published rest service”.
 
 **Solution:** List every operation the service keeps; `describe published rest service` prints them. To add or remove one operation, leave the rest of the service alone with `alter published rest service … add operation in resource '<name>' { <operation>; }` and `drop operation <method> ['<path>'] in resource '<name>'`. `check` refuses `add resource` with the name of a stored resource, and `add operation` with an operation the resource already has, as exec does.
+
+### [MDL-REST07, MDL-REST08: A consumed REST operation path or base URL the build rejects](#mdl-rest07-mdl-rest08-a-consumed-rest-operation-path-or-base-url-the-build-rejects)
+
+```
+✗ consumed rest service Shop.Api: operation GetOne has {id} in its path '/items/{id}', and declares no path parameter $id — mxbuild reports CE7056 "Undefined parameter 'id'." [MDL-REST07]
+
+```
+
+**Cause:** Each `{param}` in a consumed REST operation’s path needs a path parameter of that name. A `Query:` parameter with the same name does not count (MDL-REST07, CE7056). A literal base URL must start with `http://` or `https://`, in any letter case (MDL-REST08, CE7247). Both used to pass `check -p` and then fail the build (measured with MxBuild 11.16.1). A dynamic base URL is set by each call and is not judged.
+
+**Solution:** Declare the parameter, `Parameters: ($id: String)`, and write the scheme in the base URL.
+
+### [MDL-JSON04: A JSON structure sample that is not valid JSON](#mdl-json04-a-json-structure-sample-that-is-not-valid-json)
+
+```
+✗ json structure Shop.Pet: the sample cannot be read (invalid JSON snippet), so no element tree can be built from it [MDL-JSON04]
+
+```
+
+**Cause:** `exec` builds the structure’s elements from the sample and refuses one it cannot read. `check` used to pass it.
+
+**Solution:** Write the sample as valid JSON: an object or an array, with every value present.
 
 ### [MDL-NATIVEBAR01: A native bottom bar item exec cannot write](#mdl-nativebar01-a-native-bottom-bar-item-exec-cannot-write)
 
