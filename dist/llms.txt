@@ -2,7 +2,7 @@
 
 > CLI tool and MDL (Mendix Definition Language) for reading, querying, and modifying Mendix application projects headlessly. Designed primarily for AI coding agents (Claude Code, Cursor, GitHub Copilot) and CI/CD pipelines.
 
-Version: mxcli v0.38.0 @ 7fba720 | Generated: 2026-12-22T08:23:12Z
+Version: mxcli v0.39.0 @ bdcdf85 | Generated: 2026-12-23T08:14:10Z
 
 Full content (entire book, single page): https://huaiyukhaw.github.io/mxcli-llms/llms-full.txt
 
@@ -374,6 +374,7 @@ The agent dev-loop benchmark measures that wait…
 
 ## Blog
 - [Blog](https://huaiyukhaw.github.io/mxcli-llms/pages/blog/index.md): News, release announcements, and demos from the mxcli team.
+- [Release: mxcli v0.39.0](https://huaiyukhaw.github.io/mxcli-llms/pages/blog/v0.39.0-release.md): December 22, 2026
 - [Release: mxcli v0.38.0](https://huaiyukhaw.github.io/mxcli-llms/pages/blog/v0.38.0-release.md): December 15, 2026
 - [Release: mxcli v0.37.0](https://huaiyukhaw.github.io/mxcli-llms/pages/blog/v0.37.0-release.md): December 13, 2026
 - [Release: mxcli v0.36.0](https://huaiyukhaw.github.io/mxcli-llms/pages/blog/v0.36.0-release.md): December 9, 2026

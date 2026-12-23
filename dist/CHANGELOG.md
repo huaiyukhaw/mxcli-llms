@@ -1,3 +1,7 @@
+## 2026-12-23 -- mxcli v0.39.0 @ bdcdf85
+- +140 / -34 lines
+- Sections changed: [Blog](#blog), [Release: mxcli v0.39.0](#release-mxcli-v0390), [Annotations](#annotations-1), [Consuming a REST API](#consuming-a-rest-api), [Convention Rules](#convention-rules), [One commit, all the steps: `mxcli git commit`](#one-commit-all-the-steps-mxcli-git-commit), [Rule Categories](#rule-categories), [Upgrading](#upgrading) (+30 more)
+
 ## 2026-12-22 -- mxcli v0.38.0 @ 7fba720
 - +44 / -10 lines
 - Sections changed: [Core Tables](#core-tables), [Core Tables](#core-tables-1), [Description](#description-69), [Parameters](#parameters-69), [Querying Examples](#querying-examples), [mxcli Check Errors](#mxcli-check-errors)
