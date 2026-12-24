@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.39.0 @ bdcdf85
-Generated: 2026-12-23T08:14:10Z
+Version:   mxcli v0.39.0 @ 633d285
+Generated: 2026-12-24T08:11:57Z
 
 ---
 
@@ -11773,7 +11773,9 @@ the id form when the name would be ambiguous.
 ### [When a widget is not found](#when-a-widget-is-not-found)
 
 A name that resolves to no installed definition is an error, not a silently
-accepted widget — MDL-WIDGET25, with the nearest known names suggested. A
+accepted widget — MDL-WIDGET25, with the nearest known names suggested. When
+the widget does have a definition in `.mxcli/widgets/` that mxcli refused to
+load, the same error says so and names the file and the reason instead. A
 container keyword the parent widget does not declare is MDL-WIDGET26. Both need
 a project open (`-p`), since without one mxcli knows only its embedded widgets.
 
@@ -12793,6 +12795,42 @@ CREATE PAGE MyModule.Dashboard FOLDER 'Dashboard'
 };
 
 ```
+## [Building Block from an Existing Widget](#building-block-from-an-existing-widget)
+
+To add a widget you already built on a page to the Studio Pro toolbox, print it with
+`DESCRIBE FRAGMENT FROM PAGE … WIDGET …` and wrap the output in `CREATE BUILDING BLOCK`:
+
+```
+DESCRIBE FRAGMENT FROM PAGE Sales.Home WIDGET cardGrid1;
+
+```
+```
+CREATE BUILDING BLOCK Sales.FeatureCard (DisplayName: 'Feature card', Platform: Web, Category: 'Cards') {
+  CONTAINER card1 (Class: 'card') {
+    DYNAMICTEXT txtTitle (Content: 'Feature', RenderMode: H4)
+  }
+};
+
+```
+
+Leave out the `mdl 1;` line `DESCRIBE` prints. The widget on the page is not changed.
+
+A building block has no parameters, so what the copy accepts depends on where the
+widget’s data comes from:
+
+- **No data binding** (text, images, buttons, layout grids), or **its own data** (a data
+  grid or gallery on `DATABASE FROM …`): works unchanged.
+- **A data view on a page parameter** (`DataSource: $Order`): refused with
+  “parameter not found”. Give the data view a microflow or nanoflow data source; or
+  remove the data source and every binding under it, as Atlas’s form blocks do (the
+  placed copy reports CE0488 until bound); or create a [snippet](#snippets-1) with
+  that parameter instead.
+- **An input inside a data view** (`Attribute: $dataView1.Name`): refused, because the
+  data view is not part of the copy. Describe the data view instead.
+
+Anything `DESCRIBE` cannot print exactly is lost in the copy; a link button’s ARIA role
+is the known case.
+
 ## [See Also](#see-also-17)
 
 - [Pages](#pages-2) – page overview
@@ -16540,7 +16578,8 @@ mxcli graph-report -p app.mpr --include-framework   # keep System/Atlas/connecto
 
 Sections: **god nodes** (degree centrality), **module coupling** (cross-module
 “surprise edges”), **module cohesion** (intra/inter ratio), **dead documents**
-(no inbound reference), **reference kinds** (the edge vocabulary), and **entity
+(pages, snippets, microflows, nanoflows, entities and Java actions with no inbound
+reference), **reference kinds** (the edge vocabulary), and **entity
 hotspots** (entities used by the most flows). Framework/marketplace modules are
 excluded by default — they dominate the raw top-N but aren’t actionable.
 
@@ -17286,8 +17325,8 @@ query written then that should keep its old result filters on
 | `ConditionRule` | The rule a rule-based split calls |
 | `ErrorHandlingType` | `Rollback`, `Custom`, `CustomWithoutRollBack` (capital B), `Continue` or `Abort` — read from the action for an action activity |
 | `LogLevel`, `LogNodeExpression`, `LogMessage` | A log message action’s level, node expression (`'MyNode'` or `getKey(…)`) and template |
-| `CommitType` | Create/change object: `Yes`, `YesWithoutEvents` or `No` |
-| `WithEvents` | 1 for a commit with events, and a create/change with `CommitType` `Yes` |
+| `CommitType` | Create/change object, import mapping, REST call with an import mapping: `Yes`, `YesWithoutEvents` or `No` |
+| `WithEvents` | 1 for a commit with events, and any other action with `CommitType` `Yes` |
 | `RetrieveSource` | `database` or `association` |
 | `X`, `Y` | The object’s stored middle point on the canvas, as `describe` prints it in `@position`. Y grows downwards. Inside a loop it is relative to the loop’s box, not to the canvas |
 | `Width`, `Height` | The object’s box size |
@@ -17385,6 +17424,11 @@ NULL.
 | `CompletionMicroflow` | A multi-user task’s completion microflow |
 | `Page`, `UserTaskEntity` | A user task’s page and task entity |
 | `CalledWorkflow` | The workflow a call-workflow activity calls |
+| `Annotation` | The activity’s note (`@annotation` in `describe`); for a standalone note (`WorkflowAnnotation`) its text. Empty for none |
+
+`CATALOG.WORKFLOWS.Annotation` is the workflow’s header note, the `annotation '…'` that
+`describe workflow` prints. Studio Pro stores it on the start activity, so it is
+usually also that `StartWorkflow` row’s `Annotation`.
 
 `CATALOG.REFS` records that a workflow calls a microflow; this table says from
 which kind of activity and which slot.
@@ -17517,6 +17561,30 @@ LEFT JOIN CATALOG.WIDGETS f ON f.ObjectId = o.Id AND f.Slot = 'filter'
 WHERE o.ListKey = 'columns'
   AND w.WidgetType = 'com.mendix.widget.web.datagrid.Datagrid'
   AND f.Id IS NULL;
+
+```
+### [CATALOG.WIDGET\_ACTIONS](#catalogwidget_actions)
+
+One row per microflow or nanoflow a widget calls, with the event or property
+that calls it. `CATALOG.WIDGETS.MicroflowRef` holds one microflow per widget and
+`CATALOG.REFS` one edge per page, so this is the table that says *when* a flow
+runs. Full build only.
+
+| Column | Description |
+| --- | --- |
+| `Id` | The widget’s ID and the row’s position, `<WidgetId>#<n>` |
+| `WidgetId` | The `CATALOG.WIDGETS` row that calls the flow |
+| `Event` | For a built-in widget the stored property without `Action`: `OnChange`, `OnEnter`, `OnLeave`, `OnEnterKeyPress`, `DataSource`, and `OnClick` for every click (a button’s action, a list view’s click action). For a pluggable widget the property key its package declares: `onClick`, `datasource`, … |
+| `TargetType`, `Target` | `MICROFLOW` or `NANOFLOW`, and its qualified name |
+| `ContainerId`, `ContainerQualifiedName`, `ContainerType`, `ModuleName` | As in `CATALOG.WIDGETS` |
+
+```
+-- On-change microflows that do not follow the OCh_ prefix
+SELECT a.ContainerQualifiedName, w.Name AS Widget, a.Target
+FROM CATALOG.WIDGET_ACTIONS a
+JOIN CATALOG.WIDGETS w ON a.WidgetId = w.Id
+WHERE a.Event = 'OnChange' AND a.TargetType = 'MICROFLOW'
+  AND instr(a.Target, '.OCh_') = 0;
 
 ```
 ### [CATALOG.PAGE\_TEMPLATES](#catalogpage_templates)
@@ -19414,7 +19482,7 @@ In addition to the built-in Go rules, mxcli bundles 29 Starlark-based lint rules
 | **QUAL001** | McCabe complexity – Flags microflows with high cyclomatic complexity |
 | **QUAL002** | Documentation – Missing documentation across every document type: modules, entities, pages, microflows, workflows, Java/JavaScript actions and their parameters, REST services, mappings, constants ([options](#qual002-options)) |
 | **QUAL003** | Long microflows – Warns about microflows with too many activities |
-| **QUAL004** | Orphaned elements – Detects unused entities, microflows, or pages ([options](#qual004-and-custom002-options)) |
+| **QUAL004** | Orphaned elements – Detects unused microflows, nanoflows, Java actions, or pages ([options](#qual004-and-custom002-options)) |
 
 ### [Design Rules (DESIGN001-DESIGN002, A11Y001-A11Y005)](#design-rules-design001-design002-a11y001-a11y005)
 
@@ -19519,8 +19587,9 @@ Go side advertises a kind the tests do not cover.
 ### [QUAL004 and CUSTOM002 options](#qual004-and-custom002-options)
 
 Both rules decide by name prefix. QUAL004 (orphaned elements) does not report a
-microflow whose name starts with an **entry-point prefix**, because something
-outside the model calls it; CUSTOM002 (microflow prefix convention) reports a
+microflow or Java action whose name starts with an **entry-point prefix**,
+because something outside the model calls it — for a Java action, typically other
+Java code in `javasource/`, which the catalog does not read; CUSTOM002 (microflow prefix convention) reports a
 microflow whose name starts with none of the **valid prefixes**. Projects name
 things differently, so both lists are options — set them in `lint-config.yaml`
 rather than in the rule files, which `mxcli init` rewrites:

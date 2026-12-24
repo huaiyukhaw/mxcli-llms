@@ -1,3 +1,7 @@
+## 2026-12-24 -- mxcli v0.39.0 @ 633d285
+- +76 / -7 lines
+- Sections changed: [Any installed widget](#any-installed-widget), [Building Block from an Existing Widget](#building-block-from-an-existing-widget), [Bundled Starlark Rules](#bundled-starlark-rules), [Core Tables](#core-tables), [`mxcli graph-report` — the architecture map](#mxcli-graph-report--the-architecture-map)
+
 ## 2026-12-23 -- mxcli v0.39.0 @ bdcdf85
 - +140 / -34 lines
 - Sections changed: [Blog](#blog), [Release: mxcli v0.39.0](#release-mxcli-v0390), [Annotations](#annotations-1), [Consuming a REST API](#consuming-a-rest-api), [Convention Rules](#convention-rules), [One commit, all the steps: `mxcli git commit`](#one-commit-all-the-steps-mxcli-git-commit), [Rule Categories](#rule-categories), [Upgrading](#upgrading) (+30 more)
