@@ -1,3 +1,7 @@
+## 2026-12-25 -- mxcli v0.39.0 @ f3af6f0
+- +285 / -163 lines
+- Sections changed: [CREATE AUTHENTICATION](#create-authentication), [Catalog](#catalog), [Convention Rules](#convention-rules), [Description](#description-58), [Description](#description-59), [Description](#description-60), [Description](#description-61), [Description](#description-62) (+162 more)
+
 ## 2026-12-24 -- mxcli v0.39.0 @ 633d285
 - +76 / -7 lines
 - Sections changed: [Any installed widget](#any-installed-widget), [Building Block from an Existing Widget](#building-block-from-an-existing-widget), [Bundled Starlark Rules](#bundled-starlark-rules), [Core Tables](#core-tables), [`mxcli graph-report` — the architecture map](#mxcli-graph-report--the-architecture-map)

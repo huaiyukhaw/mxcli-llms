@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.39.0 @ 633d285
-Generated: 2026-12-24T08:11:57Z
+Version:   mxcli v0.39.0 @ f3af6f0
+Generated: 2026-12-25T08:29:34Z
 
 ---
 
@@ -19115,7 +19115,7 @@ which processes every pair on purpose.
 | **CONV026** | Validation stops at first failure – A decision branch shows validation feedback and ends while the decision’s other branch still reaches further checks, so the user learns about one invalid field per submit ([details](#conv026-details)) |
 | **CONV027** | Literal endpoint – A REST call action’s location or a consumed REST service’s base URL written as a literal instead of read from a constant, so no environment can change it ([details](#conv027-details)) |
 | **CONV028** | Duplicate page data source – Two data widgets on one page or snippet, in the same data context, with the same database source (entity, XPath constraint and sort) or the same data-source microflow called with the same arguments; each is a separate query or call on every page load. Also a nested data view whose microflow only fetches what the enclosing object reaches over an association, or that object itself ([details](#conv028-details)) |
-| **CONV029** | Unused Marketplace module – A Marketplace module nothing in the app uses: no reference to its documents from the app’s modules, navigation or settings, none from a Marketplace module the app uses, and none of its CSS classes on the app’s pages ([details](#conv029-details)) |
+| **CONV029** | Unused Marketplace module – A Marketplace module nothing in the app uses: no reference to its documents from the app’s modules, navigation or settings, none from a Marketplace module the app uses, and none of its CSS classes or of the pluggable widgets it styles on the app’s pages ([details](#conv029-details)) |
 | **CONV030** | Commit without refresh from a page – A button or other client action on a page calls a microflow (directly, through sub-microflows, or through a nanoflow) that commits an object of an entity a database data source on that page lists, without Refresh in client, so the list keeps its old rows until the page is reloaded ([details](#conv030-details)) |
 | **MDL-FLOW01** | Un-describable branch structure – Decision branches that re-enter each other’s paths, so `DESCRIBE MICROFLOW` cannot render them as nested `IF`s without changing what they mean |
 | **MDL-MAP04** | First over an object-rooted import mapping – An `import from mapping` or `rest call … returns mapping` activity already in the model stores Studio Pro’s *First* (`ForceSingleOccurrence` or `Range.SingleObject`) over a mapping that returns one object. `mx check` reports 0 errors; the activity throws `key not found: Path(QName(None,),None,)` when it runs. `mxcli check` refuses the same statement in a script under the same ID; this finds activities written before that check existed, or with `exec --no-check`. A list-rooted mapping’s *First* is legitimate and is not reported |
@@ -19381,11 +19381,16 @@ snippet, a generalization, a navigation entry, an after-startup setting), when
 a Marketplace module the app uses refers to it (NanoflowCommons under
 WorkflowCommons), or when a widget in the app’s own modules carries a CSS class
 the module’s `themesource` styles define, which is how Atlas\_Web\_Content’s page
-templates are used. A module with no documents is not reported.
+templates are used. It also counts as used when a pluggable widget on a page
+of the app’s modules, or of a Marketplace module the app uses, is one the
+module declares design properties for in its `themesource`
+`design-properties.json`: that is how Data Widgets is used, since a Data grid 2
+references none of its documents but takes its styling and design properties
+from the module (ako/mxcli#3299). A module with no documents is not reported.
 
 Two kinds of use are invisible to it: Java code in `javasource/` calling the
-module’s Java, and styles applied through a design property rather than a class
-name. Check both before removing a module. To use a module rather than rebuild
+module’s Java, and styles applied through a design property of a widget the
+module does not declare properties for. Check both before removing a module. To use a module rather than rebuild
 it, read its `USE_ME` folder and examples first (the
 `download-marketplace-content` skill).
 
@@ -35959,6 +35964,7 @@ These document types support moving data between Mendix entities and external da
 | [CREATE IMPORT MAPPING](#create-import-mapping) | Map incoming JSON/XML to Mendix entities |
 | [CREATE EXPORT MAPPING](#create-export-mapping) | Map Mendix entities to outgoing JSON/XML |
 | [CREATE DATA TRANSFORMER](#create-data-transformer) | Transform raw JSON or XML with JSLT/XSLT steps |
+| [CREATE AUTHENTICATION](#create-authentication) | Outbound credentials from constants (Mendix 11.18, beta) |
 
 ## [Related Show/Describe Statements](#related-showdescribe-statements-1)
 
@@ -36853,6 +36859,121 @@ CREATE OR MODIFY DATA TRANSFORMER MyModule.WeatherTransform
 
 [CREATE JSON STRUCTURE](#create-json-structure), [CREATE IMPORT MAPPING](#create-import-mapping)
 
+# [CREATE AUTHENTICATION](#create-authentication)
+
+## [Synopsis](#synopsis-58)
+
+```
+[ /** description */ ]
+CREATE [ OR MODIFY ] AUTHENTICATION module.Name
+    [ FOLDER 'folder/path' ]
+    BASIC ( Username: @module.Constant, Password: @module.Constant )
+
+[ /** description */ ]
+CREATE [ OR MODIFY ] AUTHENTICATION module.Name
+    [ FOLDER 'folder/path' ]
+    OAUTH CLIENT CREDENTIALS (
+        ClientId: @module.Constant,
+        ClientSecret: @module.Constant,
+        TenantId: @module.Constant,
+        TokenEndPoint: @module.Constant
+        [, Scopes: ( 'scope' [, ...] ) ]
+        [, Audience: 'text' ]
+        [, ProviderName: 'text' ]
+        [, WellKnownEndPoint: 'text' ]
+    )
+
+LIST AUTHENTICATIONS [ IN module ]
+DESCRIBE AUTHENTICATION module.Name
+DROP AUTHENTICATION [ IF EXISTS ] module.Name
+
+```
+## [Description](#description-58)
+
+Creates an authentication document: one set of outbound credentials that
+activities refer to by name instead of repeating them. Authentication documents
+are a Mendix 11.18 beta feature. On an older project the statement is refused
+before anything is written (`MDL-VERSION01`).
+
+Every credential is a **String constant**. Studio Pro stores the constant’s
+qualified name, not a value, so each credential is written `@Module.Constant`,
+and the statement is refused when the constant does not exist or is not a
+String.
+
+`OR MODIFY` updates an existing document in place. It keeps the document’s
+identity, its Excluded flag, and its documentation when the statement has no
+doc comment. Changing the detail type (basic to client credentials) replaces the
+details.
+
+`DESCRIBE` prints the `create or modify` statement that recreates the document.
+Executing that output unchanged writes nothing. A document whose detail type
+mxcli does not write (OAuth 2.0 authorization code) is described as a comment.
+
+## [Parameters](#parameters-58)
+
+[`BASIC`](#basic)
+Username and password. Both are required.
+[`OAUTH CLIENT CREDENTIALS`](#oauth-client-credentials)
+An OAuth 2.0 client-credentials grant. ClientId, ClientSecret, TenantId and
+TokenEndPoint are required. Without TenantId, mx check reports CE0166.
+[`Scopes: ( 'scope', ... )`](#scopes--scope--)
+Optional. The scopes requested from the token endpoint.
+[`Audience`, `ProviderName`, `WellKnownEndPoint`](#audience-providername-wellknownendpoint)
+Optional text.
+[`ExportLevel: Hidden | API`](#exportlevel-hidden--api)
+Optional. Only for an add-on module; left out, the stored level is kept.
+## [Catalog](#catalog)
+
+The `authentications` table lists the documents with their type and scopes.
+Each constant a document reads is a `read` edge in `refs`, so
+`show references to Module.Constant` names the documents that use it.
+
+## [Reading the credentials in a microflow](#reading-the-credentials-in-a-microflow)
+
+The Get Authentication Data activity resolves a document at runtime:
+
+```
+mdl 1;
+create microflow Billing.ACT_InvoiceApiHeader () returns String
+begin
+  $AuthenticationData = get authentication data Billing.InvoiceApi;
+  retrieve $Headers from $AuthenticationData/System.AuthenticationHeader_AuthenticationData;
+  $Header = head $Headers;
+  return $Header/Value;
+end;
+
+```
+
+The output is required and is a `System.AuthenticationData` object
+(`AuthenticationType`, `AuthenticationDocumentName`, `Expiry`). Its headers,
+query parameters and properties are `System.AuthenticationHeader`,
+`System.AuthenticationQueryParameter` and `System.AuthenticationProperty`
+objects, each with `Key` and `Value`. The activity is microflow-only.
+`check --references` reports a document that does not exist (mxbuild
+CE1613), and `on error continue` (CE6035); a custom handler works. Each
+such microflow is a `read` edge to the document, so
+`show references to Billing.InvoiceApi` names it.
+
+## [Examples](#examples-70)
+
+```
+mdl 1;
+create constant Billing.ApiUser ( Type: String, DefaultValue: 'svc' );
+create constant Billing.ApiPassword ( Type: String, DefaultValue: '' );
+
+/** Invoice API */
+create authentication Billing.InvoiceApi basic (
+  Username: @Billing.ApiUser,
+  Password: @Billing.ApiPassword
+);
+
+```
+## [See Also](#see-also-97)
+
+- `mxcli syntax authentication`
+- `mxcli syntax microflow.get-authentication-data`
+- [CREATE CONSTANT](#create-constant)
+
 # [Agent Editor Statements](#agent-editor-statements)
 
 Statements for managing AI agent editor documents. Requires Mendix 11.9+ and the `AgentEditorCommons` module.
@@ -36915,7 +37036,7 @@ feature not available: agent editor requires Mendix >= 11.9
 ```
 # [CREATE AI MODEL](#create-ai-model)
 
-## [Synopsis](#synopsis-58)
+## [Synopsis](#synopsis-59)
 
 ```
 CREATE [ OR MODIFY ] AI MODEL module.Name (
@@ -36932,7 +37053,7 @@ DROP AI MODEL module.Name;
 
 Requires Mendix 11.9+.
 
-## [Description](#description-58)
+## [Description](#description-59)
 
 Creates an agent-editor Model document, which Studio Pro calls an AI model. `MODEL` without `AI` is the old spelling: it still parses and warns `MDL-DEPR131`. A model represents an LLM configuration in the Mendix Agent Editor. It references a String constant that holds the Mendix Cloud GenAI Portal resource key.
 
@@ -36942,7 +37063,7 @@ At runtime, the `ASU_AgentEditor` after-startup microflow reads the constant val
 
 If `OR MODIFY` is specified and the model already exists, its properties are updated in place. The document UUID is preserved.
 
-## [Parameters](#parameters-58)
+## [Parameters](#parameters-59)
 
 [`module.Name`](#modulename-28)
 The qualified name of the model document.
@@ -36956,7 +37077,7 @@ Optional. The display name shown in Studio Pro. Populated by Studio Pro after ke
 Optional. The Portal key name. Populated by Studio Pro after key validation.
 [`Environment: 'environment'`](#environment-environment)
 Optional. The deployment environment. Populated by Studio Pro after key validation.
-## [Examples](#examples-70)
+## [Examples](#examples-71)
 
 ### [Minimal model](#minimal-model)
 
@@ -36999,13 +37120,13 @@ CREATE OR MODIFY AI MODEL MyModule."GPT4Model" (
 DROP AI MODEL MyModule.GPT4Model;
 
 ```
-## [See Also](#see-also-97)
+## [See Also](#see-also-98)
 
 [CREATE AGENT](#create-agent), [CREATE KNOWLEDGE BASE](#create-knowledge-base)
 
 # [CREATE KNOWLEDGE BASE](#create-knowledge-base)
 
-## [Synopsis](#synopsis-59)
+## [Synopsis](#synopsis-60)
 
 ```
 CREATE [ OR MODIFY ] KNOWLEDGE BASE module.Name (
@@ -37019,7 +37140,7 @@ DROP KNOWLEDGE BASE module.Name;
 
 Requires Mendix 11.9+.
 
-## [Description](#description-59)
+## [Description](#description-60)
 
 Creates an agent-editor Knowledge Base document. A knowledge base connects an agent to a vector knowledge base for retrieval-augmented generation (RAG). It references a String constant that holds the Mendix Cloud GenAI Portal resource key for the knowledge base.
 
@@ -37027,7 +37148,7 @@ Knowledge bases are used inside `CREATE AGENT` body blocks to attach retrieval c
 
 If `OR MODIFY` is specified and the knowledge base already exists, its properties are updated in place. The document UUID is preserved.
 
-## [Parameters](#parameters-59)
+## [Parameters](#parameters-60)
 
 [`module.Name`](#modulename-29)
 The qualified name of the knowledge base document.
@@ -37035,7 +37156,7 @@ The qualified name of the knowledge base document.
 The provider. `MxCloudGenAI` is the only supported value; `mxcli check` warns on any other (MDL-AGENT01).
 [`key: module.KeyConstant`](#key-modulekeyconstant-1)
 A qualified reference to a String constant that holds the Portal resource key for the knowledge base.
-## [Examples](#examples-71)
+## [Examples](#examples-72)
 
 ### [Create a knowledge base](#create-a-knowledge-base)
 
@@ -37059,13 +37180,13 @@ CREATE OR MODIFY KNOWLEDGE BASE MyModule."ProductDocs" (
 );
 
 ```
-## [See Also](#see-also-98)
+## [See Also](#see-also-99)
 
 [CREATE AGENT](#create-agent), [CREATE AI MODEL](#create-ai-model)
 
 # [CREATE CONSUMED MCP SERVICE](#create-consumed-mcp-service)
 
-## [Synopsis](#synopsis-60)
+## [Synopsis](#synopsis-61)
 
 ```
 CREATE [ OR MODIFY ] CONSUMED MCP SERVICE module.Name (
@@ -37083,7 +37204,7 @@ DROP CONSUMED MCP SERVICE module.Name;
 
 Requires Mendix 11.9+.
 
-## [Description](#description-60)
+## [Description](#description-61)
 
 Creates a Consumed MCP Service document. A consumed MCP service represents a remote tool server that implements the Model Context Protocol (MCP). Once registered, agents can use the tools provided by the MCP server.
 
@@ -37091,7 +37212,7 @@ Consumed MCP services are referenced inside `CREATE AGENT` body blocks using the
 
 If `OR MODIFY` is specified and the service already exists, its properties are updated in place. The document UUID is preserved.
 
-## [Parameters](#parameters-60)
+## [Parameters](#parameters-61)
 
 [`module.Name`](#modulename-30)
 The qualified name of the consumed MCP service document.
@@ -37107,7 +37228,7 @@ The service version as a quoted string.
 Optional. Connection timeout in seconds. Defaults to 30.
 [`documentation: 'description'`](#documentation-description)
 Optional. A human-readable description of the MCP service.
-## [Examples](#examples-72)
+## [Examples](#examples-73)
 
 ### [Register an MCP service](#register-an-mcp-service)
 
@@ -37135,13 +37256,13 @@ CREATE OR MODIFY CONSUMED MCP SERVICE MyModule."WebSearch" (
 );
 
 ```
-## [See Also](#see-also-99)
+## [See Also](#see-also-100)
 
 [CREATE AGENT](#create-agent), [CREATE AI MODEL](#create-ai-model)
 
 # [CREATE PUBLISHED MCP SERVICE](#create-published-mcp-service)
 
-## [Synopsis](#synopsis-61)
+## [Synopsis](#synopsis-62)
 
 ```
 CREATE [ OR MODIFY ] PUBLISHED MCP SERVICE module.Name [ FOLDER 'path' ] (
@@ -37170,7 +37291,7 @@ DROP PUBLISHED MCP SERVICE module.Name;
 
 Requires Agent Editor 2.6+ and the MCP Server module 5.x (measured on Studio Pro 11.16 with Agent Editor 2.6.0 and MCP Server 5.4.0).
 
-## [Description](#description-61)
+## [Description](#description-62)
 
 Creates a Published MCP Service document: an MCP server the app itself publishes, so external agents (Claude Desktop, other apps) can call its microflows as tools. This is the *model configuration* of an MCP server. At startup AgentEditorCommons reads every published MCP service document and starts it through `MCPServer.CreateMCPServer` and `MCPServer.AddTool`, so each property is one of those actions’ parameters.
 
@@ -37178,7 +37299,7 @@ The *runtime configuration* is the alternative: a startup microflow that calls t
 
 If `OR MODIFY` is specified and the service exists, it is rewritten in place: a tool keeps its stored `uuid` when its name matches, and keys Agent Editor stores that MDL does not model are kept.
 
-## [Parameters](#parameters-61)
+## [Parameters](#parameters-62)
 
 [`module.Name`](#modulename-31)
 The document name.
@@ -37202,7 +37323,7 @@ Space-separated OAuth scopes clients must request. Needs an authorization server
 A description of the service.
 [`tool name ( ... )`](#tool-name---)
 A microflow exposed as an MCP tool, named as clients see it. `Microflow` is required; `Description` is what the calling model reads; `Title` is a display name; `Schema` overrides the JSON input schema the module otherwise derives from the microflow’s parameters. A tool microflow takes primitives (named as the schema’s properties) and optionally `MCPServer.Tool`, and returns a `String` or an `MCPServer.TextContent`. The editor’s tool grid shows Name, Description and Source (the microflow); `Title` and `Schema` are not in it, but the runtime reads both.
-## [Examples](#examples-73)
+## [Examples](#examples-74)
 
 ### [Publish two microflows](#publish-two-microflows)
 
@@ -37245,13 +37366,13 @@ ALTER PUBLISHED MCP SERVICE Shop.OrdersMCP
     DROP TOOL list_orders;
 
 ```
-## [See Also](#see-also-100)
+## [See Also](#see-also-101)
 
 [CREATE CONSUMED MCP SERVICE](#create-consumed-mcp-service), [CREATE AGENT](#create-agent)
 
 # [CREATE AGENT](#create-agent)
 
-## [Synopsis](#synopsis-62)
+## [Synopsis](#synopsis-63)
 
 ```
 CREATE [ OR MODIFY ] AGENT module.Name (
@@ -37286,7 +37407,7 @@ DROP AGENT module.Name;
 
 Requires Mendix 11.9+.
 
-## [Description](#description-62)
+## [Description](#description-63)
 
 Creates an agent document in the Mendix Agent Editor. An agent defines how an AI assistant behaves: which model it uses, what instructions it follows, and which tools and knowledge bases it can access.
 
@@ -37330,7 +37451,7 @@ Each attachment is a child of the agent, so its properties are in `( )`. The old
 
 If `OR MODIFY` is specified and the agent already exists, its properties and body blocks are updated in place. The document UUID is preserved, and so is each tool’s and knowledge base’s identity: a tool keeps its stored entry when its type and name match (an MCP service when the service matches). Settings that MDL cannot spell keep their stored values, both on `OR MODIFY` and on `ALTER AGENT`: a tool’s user approval and display title and description, the agent’s streaming switches and selected model, and a knowledge base tool’s minimum similarity.
 
-## [Parameters](#parameters-62)
+## [Parameters](#parameters-63)
 
 [`module.Name`](#modulename-32)
 The qualified name of the agent document.
@@ -37373,7 +37494,7 @@ Optional, `true` or `false`. Whether the user sees the retrieval.
 
 On `OR MODIFY`, a setting the statement leaves out keeps its stored value.
 
-## [Examples](#examples-74)
+## [Examples](#examples-75)
 
 ### [Simple task agent](#simple-task-agent)
 
@@ -37489,7 +37610,7 @@ CREATE OR MODIFY AGENT MyModule."ResearchAssistant" (
 - The model and knowledge base documents must exist before the agent is created.
 - Dollar-quoted prompts (`$$...$$`) preserve all whitespace including newlines.
 
-## [See Also](#see-also-101)
+## [See Also](#see-also-102)
 
 [CREATE AI MODEL](#create-ai-model), [CREATE KNOWLEDGE BASE](#create-knowledge-base), [CREATE CONSUMED MCP SERVICE](#create-consumed-mcp-service)
 
@@ -37515,7 +37636,7 @@ Business event services enable asynchronous, event-driven communication between 
 
 # [CREATE BUSINESS EVENT SERVICE](#create-business-event-service-1)
 
-## [Synopsis](#synopsis-63)
+## [Synopsis](#synopsis-64)
 
 ```
 CREATE [ OR MODIFY ] BUSINESS EVENT SERVICE module.Name
@@ -37532,7 +37653,7 @@ CREATE [ OR MODIFY ] BUSINESS EVENT SERVICE module.Name
 }
 
 ```
-## [Description](#description-63)
+## [Description](#description-64)
 
 Creates a business event service that defines one or more messages for event-driven communication between applications.
 
@@ -37588,7 +37709,7 @@ Each message defines zero or more attributes with the following supported types:
 
 Each operation’s `Entity` property links it to a Mendix entity. For a subscribe operation, incoming events are mapped to instances of this entity and handled by its `Microflow`. For a publish operation, entity instances are serialized into outgoing events.
 
-## [Parameters](#parameters-63)
+## [Parameters](#parameters-64)
 
 [`module.Name`](#modulename-33)
 Qualified name of the business event service (`Module.ServiceName`).
@@ -37608,7 +37729,7 @@ This application publishes (sends) this message type.
 This application subscribes to (receives) this message type, handled by the microflow.
 [`Entity: module.Entity`](#entity-moduleentity-1)
 The entity linked to the operation for data mapping.
-## [Examples](#examples-75)
+## [Examples](#examples-76)
 
 Create a service that publishes order events:
 
@@ -37676,35 +37797,35 @@ CREATE OR MODIFY BUSINESS EVENT SERVICE Shop.OrderEvents
 };
 
 ```
-## [See Also](#see-also-102)
+## [See Also](#see-also-103)
 
 [DROP BUSINESS EVENT SERVICE](#drop-business-event-service-1)
 
 # [DROP BUSINESS EVENT SERVICE](#drop-business-event-service-1)
 
-## [Synopsis](#synopsis-64)
+## [Synopsis](#synopsis-65)
 
 ```
 DROP BUSINESS EVENT SERVICE module.Name;
 
 ```
-## [Description](#description-64)
+## [Description](#description-65)
 
 Removes a business event service from the project. The service is identified by its qualified name. If the service does not exist, an error is returned.
 
 Dropping a service removes all its message definitions and operation implementations. Any microflows that reference the dropped service’s messages will need to be updated.
 
-## [Parameters](#parameters-64)
+## [Parameters](#parameters-65)
 
 [`module.Name`](#modulename-34)
 The qualified name of the business event service to drop (`Module.ServiceName`).
-## [Examples](#examples-76)
+## [Examples](#examples-77)
 
 ```
 DROP BUSINESS EVENT SERVICE Shop.OrderEvents;
 
 ```
-## [See Also](#see-also-103)
+## [See Also](#see-also-104)
 
 [CREATE BUSINESS EVENT SERVICE](#create-business-event-service-1)
 
@@ -37720,7 +37841,7 @@ Statements for creating, inspecting, and dropping image collections within modul
 
 # [CREATE IMAGE COLLECTION](#create-image-collection-1)
 
-## [Synopsis](#synopsis-65)
+## [Synopsis](#synopsis-66)
 
 ```
 [/** description */]
@@ -37733,11 +37854,11 @@ CREATE [OR MODIFY] IMAGE COLLECTION module.name
     }];
 
 ```
-## [Description](#description-65)
+## [Description](#description-66)
 
 Creates a new image collection in the specified module. `OR MODIFY` updates an existing collection in-place, preserving its UUID so that widget references remain valid. `OR REPLACE` is accepted as a synonym for `OR MODIFY`. Image collections bundle images (icons, logos, graphics) within a module. Images can be loaded from the filesystem during creation, with the format detected automatically from the file extension.
 
-## [Parameters](#parameters-65)
+## [Parameters](#parameters-66)
 
 [**module.name**](#modulename-35)
 The qualified name of the collection (e.g., `MyModule.AppIcons`).
@@ -37752,7 +37873,7 @@ The image itself, base64-encoded. This is what `DESCRIBE IMAGE COLLECTION` write
 
 The images are the collection’s children, so they are in `{ }`, each with its properties in `( )`. The older form `( IMAGE name FROM FILE 'path', … )` still parses but warns (MDL-DEPR072); `mxcli fmt --upgrade` rewrites it.
 
-## [Examples](#examples-77)
+## [Examples](#examples-78)
 
 ### [Empty collection](#empty-collection)
 
@@ -37789,27 +37910,27 @@ CREATE IMAGE COLLECTION MyModule.BrandAssets
 };
 
 ```
-## [See Also](#see-also-104)
+## [See Also](#see-also-105)
 
 [DROP IMAGE COLLECTION](#drop-image-collection-1), [SHOW / DESCRIBE IMAGE COLLECTION](#list--describe-image-collection)
 
 # [DROP IMAGE COLLECTION](#drop-image-collection-1)
 
-## [Synopsis](#synopsis-66)
+## [Synopsis](#synopsis-67)
 
 ```
 DROP IMAGE COLLECTION module.name;
 
 ```
-## [Description](#description-66)
+## [Description](#description-67)
 
 Removes an image collection and all its embedded images from the module.
 
-## [Parameters](#parameters-66)
+## [Parameters](#parameters-67)
 
 [**module.name**](#modulename-36)
 The qualified name of the collection to drop (e.g., `MyModule.AppIcons`).
-## [Examples](#examples-78)
+## [Examples](#examples-79)
 
 ```
 DROP IMAGE COLLECTION MyModule.StatusIcons;
@@ -37823,13 +37944,13 @@ LIST REFERENCES TO MyModule.AppIcons;
 DROP IMAGE COLLECTION MyModule.AppIcons;
 
 ```
-## [See Also](#see-also-105)
+## [See Also](#see-also-106)
 
 [CREATE IMAGE COLLECTION](#create-image-collection-1), [SHOW / DESCRIBE IMAGE COLLECTION](#list--describe-image-collection)
 
 # [LIST / DESCRIBE IMAGE COLLECTION](#list--describe-image-collection)
 
-## [Synopsis](#synopsis-67)
+## [Synopsis](#synopsis-68)
 
 ```
 LIST IMAGE COLLECTIONS;
@@ -37837,19 +37958,19 @@ LIST IMAGE COLLECTIONS IN module;
 DESCRIBE IMAGE COLLECTION module.name;
 
 ```
-## [Description](#description-67)
+## [Description](#description-68)
 
 `LIST IMAGE COLLECTIONS` lists all image collections in the project, optionally filtered by module. `DESCRIBE IMAGE COLLECTION` shows the full definition of a specific collection, including its images as a re-executable `CREATE` statement.
 
 In the TUI, images are rendered inline when the terminal supports it (Kitty, iTerm2, Sixel).
 
-## [Parameters](#parameters-67)
+## [Parameters](#parameters-68)
 
 [**IN module**](#in-module-1)
 Filters the listing to a single module.
 [**module.name**](#modulename-37)
 The qualified name of the collection to describe (e.g., `MyModule.AppIcons`).
-## [Examples](#examples-79)
+## [Examples](#examples-80)
 
 ### [List all image collections](#list-all-image-collections)
 
@@ -37872,7 +37993,7 @@ DESCRIBE IMAGE COLLECTION MyModule.AppIcons;
 
 The output is the complete `CREATE OR MODIFY` statement, each image written into it as `IMAGE name ( Data: '<base64>' )`, so it can be copied and re-executed on any machine. `DESCRIBE` writes no files.
 
-## [See Also](#see-also-106)
+## [See Also](#see-also-107)
 
 [CREATE IMAGE COLLECTION](#create-image-collection-1), [DROP IMAGE COLLECTION](#drop-image-collection-1)
 
@@ -37892,13 +38013,13 @@ A basic `REFRESH CATALOG` populates tables for modules, entities, attributes, as
 
 # [REFRESH CATALOG](#refresh-catalog-1)
 
-## [Synopsis](#synopsis-68)
+## [Synopsis](#synopsis-69)
 
 ```
 REFRESH CATALOG [ FULL ] [ FORCE ]
 
 ```
-## [Description](#description-68)
+## [Description](#description-69)
 
 Rebuilds the project metadata catalog from the current state of the open project. The catalog is a SQLite database (`.mxcli/catalog.db`) that enables fast SQL querying and cross-reference navigation over project elements.
 
@@ -37908,13 +38029,13 @@ With the `FULL` option, the rebuild additionally populates cross-reference table
 
 The catalog is cached between sessions. If the project has not changed, repeated `REFRESH CATALOG` calls reuse the cached data. Use `FORCE` to bypass the cache and rebuild unconditionally – useful after external changes to the MPR file.
 
-## [Parameters](#parameters-68)
+## [Parameters](#parameters-69)
 
 [**FULL**](#full)
 Include cross-references, widgets, strings, source text, and permissions in the catalog. Required for callers/callees analysis and full-text search.
 [**FORCE**](#force)
 Bypass the catalog cache and force a complete rebuild regardless of whether the project appears unchanged.
-## [Examples](#examples-80)
+## [Examples](#examples-81)
 
 ### [Basic catalog refresh](#basic-catalog-refresh)
 
@@ -37943,19 +38064,19 @@ REFRESH CATALOG FULL FORCE;
 -- mxcli -p app.mpr -c "REFRESH CATALOG FULL FORCE"
 
 ```
-## [See Also](#see-also-107)
+## [See Also](#see-also-108)
 
 [SELECT FROM CATALOG](#select-from-catalog), [LIST CATALOG TABLES](#list-catalog-tables), [LIST CALLERS / CALLEES](#list-callers--callees-1)
 
 # [SELECT FROM CATALOG](#select-from-catalog)
 
-## [Synopsis](#synopsis-69)
+## [Synopsis](#synopsis-70)
 
 ```
 SELECT columns FROM CATALOG.table [ WHERE condition ] [ ORDER BY column [ ASC | DESC ] ] [ LIMIT n ]
 
 ```
-## [Description](#description-69)
+## [Description](#description-70)
 
 Executes a SQL query against the project metadata catalog. The catalog tables are populated by `REFRESH CATALOG` and can be queried using standard SQL syntax including joins, aggregations, subqueries, and filtering.
 
@@ -37976,6 +38097,7 @@ The following tables are available after a basic `REFRESH CATALOG`:
 | `CATALOG.SNIPPETS` | Snippets |
 | `CATALOG.ENUMERATIONS` | Enumerations |
 | `CATALOG.WORKFLOWS` | Workflows |
+| `CATALOG.AUTHENTICATIONS` | Authentication documents (Mendix 11.18; empty on an older project) |
 
 The following tables require `REFRESH CATALOG FULL`:
 
@@ -37988,7 +38110,7 @@ The following tables require `REFRESH CATALOG FULL`:
 | `CATALOG.STRINGS` | All string values in the project |
 | `CATALOG.SOURCE` | Source text of microflows, pages, etc. |
 
-## [Parameters](#parameters-69)
+## [Parameters](#parameters-70)
 
 [**columns**](#columns)
 Column names or expressions to select. Use `*` for all columns, or specify individual column names. Supports SQL functions like `COUNT()`, `SUM()`, `GROUP_CONCAT()`.
@@ -38000,7 +38122,7 @@ A SQL WHERE clause for filtering rows. Supports standard operators (`=`, `LIKE`,
 Column to sort by. Append `ASC` (default) or `DESC` for sort direction.
 [**n**](#n)
 Maximum number of rows to return.
-## [Examples](#examples-81)
+## [Examples](#examples-82)
 
 ### [List all entities](#list-all-entities)
 
@@ -38058,13 +38180,13 @@ WHERE p.Id NOT IN (
 SELECT Name FROM CATALOG.MICROFLOWS LIMIT 10;
 
 ```
-## [See Also](#see-also-108)
+## [See Also](#see-also-109)
 
 [REFRESH CATALOG](#refresh-catalog-1), [LIST CATALOG TABLES](#list-catalog-tables), [SEARCH](#list-references--impact-describe-context)
 
 # [LIST CALLERS / CALLEES](#list-callers--callees-1)
 
-## [Synopsis](#synopsis-70)
+## [Synopsis](#synopsis-71)
 
 ```
 LIST CALLERS OF qualified_name [ TRANSITIVE ]
@@ -38072,7 +38194,7 @@ LIST CALLERS OF qualified_name [ TRANSITIVE ]
 LIST CALLEES OF qualified_name [ TRANSITIVE ]
 
 ```
-## [Description](#description-70)
+## [Description](#description-71)
 
 Displays the call relationships for a given element. `LIST CALLERS` finds all elements that call or reference the specified element (incoming edges). `LIST CALLEES` finds all elements that the specified element calls or references (outgoing edges).
 
@@ -38080,13 +38202,13 @@ These commands require `REFRESH CATALOG FULL` to have been run beforehand. Witho
 
 By default, only direct (one-hop) relationships are shown. With the `TRANSITIVE` option, the command follows the call chain recursively to show the full transitive closure – all indirect callers or callees at any depth.
 
-## [Parameters](#parameters-70)
+## [Parameters](#parameters-71)
 
 [**qualified\_name**](#qualified_name-6)
 The fully qualified name of the element to analyze (e.g., `Module.MicroflowName`, `Module.EntityName`). Works with microflows, nanoflows, pages, snippets, entities, and other referenceable elements.
 [**TRANSITIVE**](#transitive)
 Follow the call chain recursively. For `LIST CALLERS`, this finds everything that directly or indirectly leads to the target. For `LIST CALLEES`, this finds everything the target directly or indirectly depends on.
-## [Examples](#examples-82)
+## [Examples](#examples-83)
 
 ### [Find direct callers of a microflow](#find-direct-callers-of-a-microflow)
 
@@ -38122,13 +38244,13 @@ LIST CALLEES OF Sales.ACT_ProcessOrder TRANSITIVE;
 -- mxcli callees -p app.mpr Sales.ACT_ProcessOrder
 
 ```
-## [See Also](#see-also-109)
+## [See Also](#see-also-110)
 
 [LIST REFERENCES / IMPACT / CONTEXT](#list-references--impact-describe-context), [REFRESH CATALOG](#refresh-catalog-1), [SELECT FROM CATALOG](#select-from-catalog)
 
 # [LIST REFERENCES / IMPACT, DESCRIBE CONTEXT](#list-references--impact-describe-context)
 
-## [Synopsis](#synopsis-71)
+## [Synopsis](#synopsis-72)
 
 ```
 LIST REFERENCES TO qualified_name
@@ -38138,7 +38260,7 @@ LIST IMPACT OF qualified_name
 DESCRIBE CONTEXT OF qualified_name [ DEPTH n ]
 
 ```
-## [Description](#description-71)
+## [Description](#description-72)
 
 These commands provide different views of cross-reference information for a given element. All three require `REFRESH CATALOG FULL` to have been run beforehand.
 
@@ -38167,13 +38289,13 @@ Results list each (source, kind) once, and the `IMPACT` summary counts distinct 
 
 When nothing is found, the message says what was searched. An attribute named only through a variable in a free-text expression (`$Order/Total`), and an enumeration value used only as a decision branch, are not resolved by the catalog, so an empty result for an attribute or a value tells you to run `SEARCH` before treating it as unused.
 
-## [Parameters](#parameters-71)
+## [Parameters](#parameters-72)
 
 [**qualified\_name**](#qualified_name-7)
 The fully qualified name of the element to analyze (e.g., `Module.EntityName`, `Module.MicroflowName`, `Module.Entity.Attribute`, `Module.Enum.Value`).
 [**n** (CONTEXT only)](#n-context-only)
 The number of levels of related elements to include. Defaults to 1 if not specified. Higher values include more surrounding context but produce more output.
-## [Examples](#examples-83)
+## [Examples](#examples-84)
 
 ### [Find all references to an entity](#find-all-references-to-an-entity)
 
@@ -38223,29 +38345,29 @@ MOVE PAGE Sales.CustomerEdit TO NewModule;
 -- mxcli context -p app.mpr Sales.ACT_CreateOrder --depth 3
 
 ```
-## [See Also](#see-also-110)
+## [See Also](#see-also-111)
 
 [LIST CALLERS / CALLEES](#list-callers--callees-1), [REFRESH CATALOG](#refresh-catalog-1), [SELECT FROM CATALOG](#select-from-catalog)
 
 # [LIST CATALOG TABLES](#list-catalog-tables)
 
-## [Synopsis](#synopsis-72)
+## [Synopsis](#synopsis-73)
 
 ```
 LIST CATALOG TABLES
 
 ```
-## [Description](#description-72)
+## [Description](#description-73)
 
 Lists all available catalog tables along with their column names and types. This is useful for discovering what metadata is queryable before writing `SELECT FROM CATALOG` queries.
 
 The output includes both basic tables (populated by `REFRESH CATALOG`) and extended tables (populated by `REFRESH CATALOG FULL`). Tables that require a full refresh are marked accordingly.
 
-## [Parameters](#parameters-72)
+## [Parameters](#parameters-73)
 
 This statement takes no parameters.
 
-## [Examples](#examples-84)
+## [Examples](#examples-85)
 
 ### [List all catalog tables](#list-all-catalog-tables)
 
@@ -38261,7 +38383,7 @@ LIST CATALOG TABLES;
 SELECT * FROM CATALOG.ENTITIES LIMIT 5;
 
 ```
-## [See Also](#see-also-111)
+## [See Also](#see-also-112)
 
 [REFRESH CATALOG](#refresh-catalog-1), [SELECT FROM CATALOG](#select-from-catalog)
 
@@ -38281,13 +38403,13 @@ External SQL connections are independent of the Mendix project connection. You c
 
 # [SQL CONNECT](#sql-connect-1)
 
-## [Synopsis](#synopsis-73)
+## [Synopsis](#synopsis-74)
 
 ```
 SQL CONNECT driver 'dsn' AS alias
 
 ```
-## [Description](#description-73)
+## [Description](#description-74)
 
 Opens a connection to an external database. The connection is identified by the alias, which is used in all subsequent SQL commands to route queries to the correct database.
 
@@ -38301,7 +38423,7 @@ Supported database drivers:
 | `oracle` | `ora` | `oracle://user:pass@host:1521/service` |
 | `sqlserver` | `mssql` | `sqlserver://user:pass@host:1433?database=dbname` |
 
-## [Parameters](#parameters-73)
+## [Parameters](#parameters-74)
 
 [**driver**](#driver)
 The database driver to use. One of `postgres` (or `pg`, `postgresql`), `oracle` (or `ora`), or `sqlserver` (or `mssql`).
@@ -38309,7 +38431,7 @@ The database driver to use. One of `postgres` (or `pg`, `postgresql`), `oracle` 
 The data source name (connection string) enclosed in single quotes. The format depends on the driver. The DSN is stored in memory only and never appears in session output or logs.
 [**alias**](#alias)
 A short identifier for this connection. Used in all subsequent `SQL alias ...` commands. Must be unique among active connections.
-## [Examples](#examples-85)
+## [Examples](#examples-86)
 
 ### [Connect to PostgreSQL](#connect-to-postgresql)
 
@@ -38342,29 +38464,29 @@ SQL CONNECT pg 'postgres://user:pass@localhost:5432/mydb' AS src;
 SQL CONNECT mssql 'sqlserver://sa:Pass@host:1433?database=db' AS dst;
 
 ```
-## [See Also](#see-also-112)
+## [See Also](#see-also-113)
 
 [SQL DISCONNECT](#sql-disconnect), [SQL (query)](#sql-query), [SQL GENERATE CONNECTOR](#sql-generate-connector)
 
 # [SQL DISCONNECT](#sql-disconnect)
 
-## [Synopsis](#synopsis-74)
+## [Synopsis](#synopsis-75)
 
 ```
 SQL DISCONNECT alias
 
 ```
-## [Description](#description-74)
+## [Description](#description-75)
 
 Closes an external database connection identified by the given alias. After disconnecting, the alias is no longer valid and any subsequent `SQL alias ...` commands will fail.
 
 Use `SQL CONNECTIONS` to see which connections are currently active before disconnecting.
 
-## [Parameters](#parameters-74)
+## [Parameters](#parameters-75)
 
 [**alias**](#alias-1)
 The alias of the connection to close. Must match an active connection established with `SQL CONNECT`.
-## [Examples](#examples-86)
+## [Examples](#examples-87)
 
 ### [Disconnect a connection](#disconnect-a-connection)
 
@@ -38381,13 +38503,13 @@ SQL source SELECT COUNT(*) FROM users;
 SQL DISCONNECT source;
 
 ```
-## [See Also](#see-also-113)
+## [See Also](#see-also-114)
 
 [SQL CONNECT](#sql-connect-1), [SQL (query)](#sql-query)
 
 # [SQL (query)](#sql-query)
 
-## [Synopsis](#synopsis-75)
+## [Synopsis](#synopsis-76)
 
 ```
 SQL alias query_text
@@ -38398,7 +38520,7 @@ SQL alias SHOW FUNCTIONS
 SQL alias DESCRIBE table_name
 
 ```
-## [Description](#description-75)
+## [Description](#description-76)
 
 Executes a SQL query or schema discovery command against an external database connection. The alias identifies which connection to use (established with `SQL CONNECT`).
 
@@ -38415,7 +38537,7 @@ Executes a SQL query or schema discovery command against an external database co
 
 The schema discovery commands query `information_schema` internally and work consistently across PostgreSQL, Oracle, and SQL Server.
 
-## [Parameters](#parameters-75)
+## [Parameters](#parameters-76)
 
 [**alias**](#alias-2)
 The connection alias established with `SQL CONNECT`.
@@ -38423,7 +38545,7 @@ The connection alias established with `SQL CONNECT`.
 Any valid SQL for the target database. Sent as-is to the database engine.
 [**table\_name** (DESCRIBE only)](#table_name-describe-only)
 The name of the table or view to describe.
-## [Examples](#examples-87)
+## [Examples](#examples-88)
 
 ### [Query data](#query-data)
 
@@ -38471,19 +38593,19 @@ SQL source SELECT department, COUNT(*) AS headcount
 -- mxcli sql --driver postgres --dsn 'postgres://...' "SELECT * FROM users"
 
 ```
-## [See Also](#see-also-114)
+## [See Also](#see-also-115)
 
 [SQL CONNECT](#sql-connect-1), [SQL DISCONNECT](#sql-disconnect), [SQL GENERATE CONNECTOR](#sql-generate-connector), [IMPORT FROM](#import-from-1)
 
 # [SQL GENERATE CONNECTOR](#sql-generate-connector)
 
-## [Synopsis](#synopsis-76)
+## [Synopsis](#synopsis-77)
 
 ```
 SQL alias GENERATE CONNECTOR INTO module [ TABLES ( table [, ...] ) ] [ VIEWS ( view [, ...] ) ] [ EXEC ]
 
 ```
-## [Description](#description-76)
+## [Description](#description-77)
 
 Generates MDL statements that create a Mendix Database Connector module from the schema of an external database. The generated MDL includes entities, attributes, and associations that mirror the external database tables and views, configured for use with the Mendix Database Connector module.
 
@@ -38493,7 +38615,7 @@ By default, all user tables are included. Use `TABLES (...)` and `VIEWS (...)` t
 
 The type mapping from SQL types to Mendix types is handled automatically (e.g., `VARCHAR` becomes `String`, `INTEGER` becomes `Integer`, `TIMESTAMP` becomes `DateTime`).
 
-## [Parameters](#parameters-76)
+## [Parameters](#parameters-77)
 
 [**alias**](#alias-3)
 The connection alias established with `SQL CONNECT`.
@@ -38505,7 +38627,7 @@ One or more table names to include. If omitted, all user tables are included.
 One or more view names to include. If omitted, no views are included unless `TABLES` is also omitted (in which case all tables are included by default).
 [**EXEC**](#exec)
 Execute the generated MDL immediately instead of printing it. Requires an open Mendix project.
-## [Examples](#examples-88)
+## [Examples](#examples-89)
 
 ### [Preview generated MDL for all tables](#preview-generated-mdl-for-all-tables)
 
@@ -38541,13 +38663,13 @@ SQL source GENERATE CONNECTOR INTO HRModule TABLES (employees, departments) EXEC
 SQL DISCONNECT source;
 
 ```
-## [See Also](#see-also-115)
+## [See Also](#see-also-116)
 
 [SQL CONNECT](#sql-connect-1), [SQL (query)](#sql-query), [IMPORT FROM](#import-from-1)
 
 # [IMPORT FROM](#import-from-1)
 
-## [Synopsis](#synopsis-77)
+## [Synopsis](#synopsis-78)
 
 ```
 IMPORT FROM alias QUERY 'sql'
@@ -38558,7 +38680,7 @@ IMPORT FROM alias QUERY 'sql'
   [ LIMIT count ]
 
 ```
-## [Description](#description-77)
+## [Description](#description-78)
 
 Imports data from an external database into a Mendix application’s PostgreSQL database. The command executes the specified SQL query against the external connection, maps the result columns to entity attributes, and inserts rows in batches using direct database insertion.
 
@@ -38570,7 +38692,7 @@ The import pipeline handles:
 
 The target Mendix application database is auto-detected from the project’s database configuration. The import connects directly to the application’s PostgreSQL database.
 
-## [Parameters](#parameters-77)
+## [Parameters](#parameters-78)
 
 [**alias**](#alias-4)
 The external database connection alias established with `SQL CONNECT`.
@@ -38590,7 +38712,7 @@ The attribute on the associated entity used to look up the target object for lin
 Number of rows per insert batch. Defaults to a reasonable batch size if not specified.
 [**count** (LIMIT only)](#count-limit-only)
 Maximum number of rows to import from the query result.
-## [Examples](#examples-89)
+## [Examples](#examples-90)
 
 ### [Basic import](#basic-import-1)
 
@@ -38635,7 +38757,7 @@ IMPORT FROM source QUERY 'SELECT name, email FROM employees WHERE active = true'
 SQL DISCONNECT source;
 
 ```
-## [See Also](#see-also-116)
+## [See Also](#see-also-117)
 
 [SQL CONNECT](#sql-connect-1), [SQL (query)](#sql-query), [SQL GENERATE CONNECTOR](#sql-generate-connector)
 
@@ -38650,7 +38772,7 @@ Statements for viewing and modifying Mendix project settings. Settings are organ
 
 # [LIST / DESCRIBE SETTINGS](#list--describe-settings)
 
-## [Synopsis](#synopsis-78)
+## [Synopsis](#synopsis-79)
 
 ```
 LIST SETTINGS
@@ -38660,7 +38782,7 @@ DESCRIBE SETTINGS
 DESCRIBE SETTINGS CONFIGURATION 'name'
 
 ```
-## [Description](#description-78)
+## [Description](#description-79)
 
 Displays project settings. `LIST SETTINGS` provides a compact overview, one row per section. `DESCRIBE SETTINGS` outputs every section as re-executable MDL — the `ALTER SETTINGS` and `CREATE OR MODIFY CONFIGURATION` statements that recreate it. `DESCRIBE SETTINGS CONFIGURATION 'name'` outputs one configuration only, and names the ones that exist when there is none by that name. There is no form that describes another single section.
 
@@ -38676,7 +38798,7 @@ Both also show the **project ID** — the `$ID` of the `Projects$Project` root u
 | Workflows | `ALTER SETTINGS WORKFLOWS (…)` and one `ADD OR MODIFY GROUP` per workflow group. |
 | Web UI | `ALTER SETTINGS WEBUI (OptimizedClient: …)` — `Yes` (React client), `No` (classic client) or `MigrationMode`. |
 
-## [Examples](#examples-90)
+## [Examples](#examples-91)
 
 ### [Show settings overview](#show-settings-overview)
 
@@ -38708,13 +38830,13 @@ descriptions. It reads the project settings directly, so no catalog refresh is
 needed. Groups are created with
 [`ALTER SETTINGS WORKFLOWS ... GROUP`](#alter-settings-1).
 
-## [See Also](#see-also-117)
+## [See Also](#see-also-118)
 
 [ALTER SETTINGS](#alter-settings-1), [LIST CONSTANT VALUES](#list-constants)
 
 # [ALTER SETTINGS](#alter-settings-1)
 
-## [Synopsis](#synopsis-79)
+## [Synopsis](#synopsis-80)
 
 ```
 ALTER SETTINGS RUNTIME ( key: value, ... )
@@ -38742,7 +38864,7 @@ ALTER SETTINGS WORKFLOWS DROP GROUP 'name'
 ALTER SETTINGS WEBUI ( OptimizedClient: 'Yes' | 'No' | 'MigrationMode' )
 
 ```
-## [Description](#description-79)
+## [Description](#description-80)
 
 Modifies project settings by category. Each category has its own syntax and available keys. Properties are written `Key: value` in a parenthesised list, as in every other MDL statement; the older `key = value, ...` without parentheses still runs and warns `MDL-DEPR060`, and `mxcli fmt --upgrade` rewrites it.
 
@@ -38769,7 +38891,7 @@ A section or key that does not exist is rejected by `mxcli check` (MDL-SET04) wi
 the message the executor gives, so a script that cannot run does not pass the
 check.
 
-## [Parameters](#parameters-78)
+## [Parameters](#parameters-79)
 
 [**key**](#key)
 The setting name to modify. Available keys depend on the category.
@@ -38781,7 +38903,7 @@ The name of the configuration, enclosed in single quotes.
 The constant, written `@Module.Name`.
 [**config** (CONSTANT only)](#config-constant-only)
 The name of the runtime configuration where the constant override applies, enclosed in single quotes.
-## [Examples](#examples-91)
+## [Examples](#examples-92)
 
 ### [Set the after-startup microflow](#set-the-after-startup-microflow)
 
@@ -38955,7 +39077,7 @@ Studio Pro’s defaults: `Hsqldb`, runtime port 8080, admin port 8090.
 DROP CONFIGURATION 'Staging';
 
 ```
-## [See Also](#see-also-118)
+## [See Also](#see-also-119)
 
 [SHOW / DESCRIBE SETTINGS](#list--describe-settings)
 
@@ -38973,19 +39095,19 @@ Statements for organizing project structure: creating modules and folders, and m
 
 # [CREATE MODULE](#create-module)
 
-## [Synopsis](#synopsis-80)
+## [Synopsis](#synopsis-81)
 
 ```
 CREATE [OR MODIFY] MODULE module_name [ ( Version: 'x.y.z', ModuleType: app | addon ) ]
 
 ```
-## [Description](#description-80)
+## [Description](#description-81)
 
 Creates a new module in the Mendix project. Modules are the top-level organizational unit for all project documents including entities, microflows, pages, and enumerations. The module is created with an empty domain model and Studio Pro’s defaults for a new module: an **app module**, version **1.0.0**.
 
 The optional property list sets the module’s settings, the General tab of Studio Pro’s *Module settings* dialog. `CREATE OR MODIFY` applies them to a module that already exists, changing only the settings it names. A plain `CREATE` of an existing module leaves it unchanged. To change one setting, use [ALTER MODULE … SET](#alter-module--set).
 
-## [Parameters](#parameters-79)
+## [Parameters](#parameters-80)
 
 [**module\_name**](#module_name)
 The name of the module to create. Must be a valid identifier (letters, digits, underscores; cannot start with a digit). If the name conflicts with a reserved keyword, enclose it in double quotes.
@@ -39011,7 +39133,7 @@ The *Location* (Module list or Marketplace modules) is printed as a comment when
 
 `LIST MODULES` shows each module’s version and type in its `Version` and `Type` columns.
 
-## [Examples](#examples-92)
+## [Examples](#examples-93)
 
 ### [Create a module](#create-a-module)
 
@@ -39038,20 +39160,20 @@ create or modify module Inventory (
 );
 
 ```
-## [See Also](#see-also-119)
+## [See Also](#see-also-120)
 
 [ALTER MODULE … SET](#alter-module--set), [CREATE FOLDER](#create-folder), [MOVE](#move), [DROP MODULE](#drop-entity-1)
 
 # [ALTER MODULE … SET](#alter-module--set)
 
-## [Synopsis](#synopsis-81)
+## [Synopsis](#synopsis-82)
 
 ```
 ALTER MODULE module_name SET ( Version: 'x.y.z', ModuleType: app | addon )
 ALTER MODULE module_name SET DOCUMENTATION 'text'
 
 ```
-## [Description](#description-81)
+## [Description](#description-82)
 
 Changes a module’s settings, the General tab of Studio Pro’s *Module settings* dialog. It takes the same keys as [CREATE MODULE](#create-module), and changes only the settings it names. The rest of the module’s settings, including its *Module ID* and an imported module’s checksum, keep their stored values. A statement that restates the stored settings writes nothing.
 
@@ -39066,7 +39188,7 @@ An unknown key, a key named twice, a version that is not SemVer, or a type other
 
 Making a module an add-on hides every element not marked *Usable* from the rest of the app: a reference from another module becomes CE1406. Run `mxcli check script.mdl -p app.mpr --references` to see which references that affects.
 
-## [Examples](#examples-93)
+## [Examples](#examples-94)
 
 ```
 mdl 1;
@@ -39083,31 +39205,31 @@ alter module Inventory set (Version: '3.0.0', ModuleType: app);
 alter module Inventory set documentation 'Stock levels, reservations and moves between warehouses.';
 
 ```
-## [See Also](#see-also-120)
+## [See Also](#see-also-121)
 
 [CREATE MODULE](#create-module), [ALTER MODULE … JAR DEPENDENCY](#alter-module--jar-dependency)
 
 # [CREATE FOLDER](#create-folder)
 
-## [Synopsis](#synopsis-82)
+## [Synopsis](#synopsis-83)
 
 ```
 CREATE FOLDER module_name/folder_path
 
 ```
-## [Description](#description-82)
+## [Description](#description-83)
 
 Creates a folder within a module for organizing documents such as pages, microflows, and snippets. Nested folders use the `/` separator. If intermediate folders in the path do not exist, they are created automatically.
 
 Note: Folders can also be created implicitly by specifying a `FOLDER` clause when creating a microflow or a `Folder` property when creating a page.
 
-## [Parameters](#parameters-80)
+## [Parameters](#parameters-81)
 
 [**module\_name**](#module_name-1)
 The name of the module in which to create the folder.
 [**folder\_path**](#folder_path)
 The path of the folder to create within the module. Use `/` to create nested folders (e.g., `Orders/Processing`).
-## [Examples](#examples-94)
+## [Examples](#examples-95)
 
 ### [Create a simple folder](#create-a-simple-folder)
 
@@ -39161,31 +39283,31 @@ CREATE CONSTANT Encryption.EncryptionKey FOLDER 'Private - String en\/de-cryptio
 `DESCRIBE` writes the escape for you, so its output files the document back
 where it was. A backslash before any other character is an ordinary character.
 
-## [See Also](#see-also-121)
+## [See Also](#see-also-122)
 
 [CREATE MODULE](#create-module), [DROP FOLDER](#drop-folder), [MOVE](#move)
 
 # [DROP FOLDER](#drop-folder)
 
-## [Synopsis](#synopsis-83)
+## [Synopsis](#synopsis-84)
 
 ```
 DROP FOLDER 'folder_path' IN module_name;
 
 ```
-## [Description](#description-83)
+## [Description](#description-84)
 
 Removes an empty folder from a module. The folder must contain no documents (pages, microflows, etc.) and no sub-folders. If the folder is not empty, the command returns an error indicating how many child units remain.
 
 Nested folder paths use the `/` separator. Only the leaf folder is deleted; parent folders are not affected.
 
-## [Parameters](#parameters-81)
+## [Parameters](#parameters-82)
 
 [**folder\_path**](#folder_path-1)
 The path of the folder to delete. Use `/` for nested folders (e.g., `'Orders/Processing'`).
 [**module\_name**](#module_name-2)
 The name of the module containing the folder.
-## [Examples](#examples-95)
+## [Examples](#examples-96)
 
 ### [Drop a simple folder](#drop-a-simple-folder)
 
@@ -39219,13 +39341,13 @@ DROP FOLDER 'Processing' IN MyModule;
 | `folder not found: 'path' in Module` | No folder exists at the given path in the module |
 | `module not found: Module` | The specified module does not exist |
 
-## [See Also](#see-also-122)
+## [See Also](#see-also-123)
 
 [CREATE FOLDER](#create-folder), [CREATE MODULE](#create-module), [MOVE](#move), [MOVE FOLDER](#move-folder)
 
 # [MOVE](#move)
 
-## [Synopsis](#synopsis-84)
+## [Synopsis](#synopsis-85)
 
 ```
 MOVE document_type qualified_name TO module_name
@@ -39233,7 +39355,7 @@ MOVE document_type qualified_name TO FOLDER 'folder_path'
 MOVE document_type qualified_name TO FOLDER 'folder_path' IN module_name
 
 ```
-## [Description](#description-84)
+## [Description](#description-85)
 
 Moves a document to a different folder or module. Every top-level document type is supported, spelled the way `DESCRIBE` spells it. When moving to a folder, missing intermediate folders are created automatically. Cross-module moves change the qualified name of the document, which may break by-name references elsewhere in the project.
 
@@ -39252,7 +39374,7 @@ A `FOLDER` clause on `CREATE OR MODIFY` moves an existing document as well, so a
 script that already creates a document does not need a separate `MOVE` to place
 it.
 
-## [Parameters](#parameters-82)
+## [Parameters](#parameters-83)
 
 [**document\_type**](#document_type)
 The type of document to move:
@@ -39279,7 +39401,7 @@ The current `Module.Name` of the document to move.
 The target module. When specified without `FOLDER`, moves the document to the module root.
 [**folder\_path**](#folder_path-2)
 The target folder path within the module. Use `/` for nested paths (e.g., `'Orders/Processing'`). Enclosed in single quotes.
-## [Examples](#examples-96)
+## [Examples](#examples-97)
 
 ### [Move a page to a folder in the same module](#move-a-page-to-a-folder-in-the-same-module)
 
@@ -39361,13 +39483,13 @@ LIST IMPACT OF OldModule.Customer;
 MOVE ENTITY OldModule.Customer TO NewModule;
 
 ```
-## [See Also](#see-also-123)
+## [See Also](#see-also-124)
 
 [CREATE MODULE](#create-module), [CREATE FOLDER](#create-folder)
 
 # [MOVE FOLDER](#move-folder)
 
-## [Synopsis](#synopsis-85)
+## [Synopsis](#synopsis-86)
 
 ```
 MOVE FOLDER qualified_name TO FOLDER 'folder_path';
@@ -39375,7 +39497,7 @@ MOVE FOLDER qualified_name TO FOLDER 'folder_path' IN module_name;
 MOVE FOLDER qualified_name TO module_name;
 
 ```
-## [Description](#description-85)
+## [Description](#description-86)
 
 Moves a folder (and all its contents) to a different location: another folder within the same module, a folder in a different module, or a module root. The folder’s contents (documents and sub-folders) move with it.
 
@@ -39383,7 +39505,7 @@ The source folder is identified using the standard qualified name syntax: `Modul
 
 Target folders are created automatically if they don’t exist.
 
-## [Parameters](#parameters-83)
+## [Parameters](#parameters-84)
 
 [**qualified\_name**](#qualified_name-9)
 The source folder in `Module.FolderName` format. Use double quotes for paths with `/` or special characters.
@@ -39391,7 +39513,7 @@ The source folder in `Module.FolderName` format. Use double quotes for paths wit
 The target folder path. Use `/` for nested folders.
 [**module\_name**](#module_name-4)
 The target module name (for cross-module moves).
-## [Examples](#examples-97)
+## [Examples](#examples-98)
 
 ### [Move a folder into another folder](#move-a-folder-into-another-folder)
 
@@ -39417,7 +39539,7 @@ MOVE FOLDER MyModule.SharedWidgets TO CommonModule;
 MOVE FOLDER MyModule.Templates TO FOLDER 'Shared/Templates' IN CommonModule;
 
 ```
-## [See Also](#see-also-124)
+## [See Also](#see-also-125)
 
 [CREATE FOLDER](#create-folder), [DROP FOLDER](#drop-folder), [MOVE](#move)
 
@@ -39434,7 +39556,7 @@ are stored as `Projects$JarDependency` entries in `Projects$ModuleSettings`.
 
 # [ALTER MODULE … JAR DEPENDENCY](#alter-module--jar-dependency)
 
-## [Synopsis](#synopsis-86)
+## [Synopsis](#synopsis-87)
 
 ```
 ALTER MODULE module_name
@@ -39461,7 +39583,7 @@ ALTER MODULE module_name
   DROP JAR DEPENDENCY 'group:artifact';
 
 ```
-## [Description](#description-86)
+## [Description](#description-87)
 
 Manages Maven/JAR dependencies stored in a module’s `Projects$ModuleSettings`
 document. These are the same dependencies shown in Studio Pro under
@@ -39486,7 +39608,7 @@ To make a script both re-runnable and authoritative about the version, follow
 the guarded `ADD` with a `SET … VERSION`: restating the stored version writes
 nothing either.
 
-## [Parameters](#parameters-84)
+## [Parameters](#parameters-85)
 
 [**module\_name**](#module_name-5)
 The name of the module to modify.
@@ -39498,7 +39620,7 @@ The three components of a Maven coordinate. All three are required for `ADD`.
 [**included**](#included)
 When `false`, the dependency is declared but excluded from the classpath
 at build time. Defaults to `true`.
-## [Examples](#examples-98)
+## [Examples](#examples-99)
 
 ### [Add a new dependency](#add-a-new-dependency)
 
@@ -39585,13 +39707,13 @@ Writing the dependency updates the `.mpr` file immediately, but Gradle must
 still resolve and download the JAR into `vendorlib/`. This happens automatically
 when the project is opened in Studio Pro or built with `mxcli docker build`.
 
-## [See Also](#see-also-125)
+## [See Also](#see-also-126)
 
 [LIST / DESCRIBE JAR DEPENDENCY](#list--describe-jar-dependency)
 
 # [LIST / DESCRIBE JAR DEPENDENCY](#list--describe-jar-dependency)
 
-## [Synopsis](#synopsis-87)
+## [Synopsis](#synopsis-88)
 
 ```
 LIST JAR DEPENDENCIES;
@@ -39599,14 +39721,14 @@ LIST JAR DEPENDENCIES IN module;
 DESCRIBE JAR DEPENDENCY module 'group:artifact';
 
 ```
-## [Description](#description-87)
+## [Description](#description-88)
 
 `LIST JAR DEPENDENCIES` shows all Maven/JAR dependencies declared across the
 project, optionally filtered to a single module. `DESCRIBE JAR DEPENDENCY`
 outputs the full definition of a single dependency as a re-executable
 `ALTER MODULE … ADD JAR DEPENDENCY` statement.
 
-## [Parameters](#parameters-85)
+## [Parameters](#parameters-86)
 
 [**IN module**](#in-module-2)
 Filters the listing to a single module.
@@ -39615,7 +39737,7 @@ The module name containing the dependency (for `DESCRIBE`).
 [**‘group:artifact’**](#groupartifact-1)
 The Maven coordinate identifying the dependency, in `groupId:artifactId`
 format (no version). Example: `'org.duckdb:duckdb_jdbc'`.
-## [Examples](#examples-99)
+## [Examples](#examples-100)
 
 ### [List all JAR dependencies](#list-all-jar-dependencies)
 
@@ -39660,7 +39782,7 @@ alter module MyModule
 
 The output is suitable for copying into a script and re-executing.
 
-## [See Also](#see-also-126)
+## [See Also](#see-also-127)
 
 [ALTER MODULE JAR DEPENDENCY](#alter-module--jar-dependency)
 
@@ -39685,17 +39807,17 @@ needs no `;`. A script file is read by its own header; see
 
 # [SET](#set-1)
 
-## [Synopsis](#synopsis-88)
+## [Synopsis](#synopsis-89)
 
 ```
 SET variable = value
 
 ```
-## [Description](#description-88)
+## [Description](#description-89)
 
 Sets a session variable that controls REPL behavior. Session variables persist for the duration of the session and are reset when the REPL exits. Variable names are case-insensitive.
 
-## [Parameters](#parameters-86)
+## [Parameters](#parameters-87)
 
 [**variable**](#variable)
 The name of the session variable to set.
@@ -39709,7 +39831,7 @@ The value to assign. Can be a string (in single quotes), a boolean (`TRUE` or `F
 | `verbose` | `TRUE`, `FALSE` | Enable verbose output for debugging |
 | `AUTOCOMMIT` | `TRUE`, `FALSE` | Automatically save changes after each mutation |
 
-## [Examples](#examples-100)
+## [Examples](#examples-101)
 
 ### [Set output format to JSON](#set-output-format-to-json)
 
@@ -39729,27 +39851,27 @@ SET verbose = TRUE;
 SET AUTOCOMMIT = TRUE;
 
 ```
-## [See Also](#see-also-127)
+## [See Also](#see-also-128)
 
 [SHOW STATUS](#show-status), [OPEN PROJECT](#open-project)
 
 # [SHOW STATUS](#show-status)
 
-## [Synopsis](#synopsis-89)
+## [Synopsis](#synopsis-90)
 
 ```
 STATUS
 
 ```
-## [Description](#description-89)
+## [Description](#description-90)
 
 Displays the current session status including the connection state, the open project path, the Mendix version of the project, the MPR format version, and the values of any session variables. This is useful for confirming which project is loaded and verifying session configuration.
 
-## [Parameters](#parameters-87)
+## [Parameters](#parameters-88)
 
 This statement takes no parameters.
 
-## [Examples](#examples-101)
+## [Examples](#examples-102)
 
 ### [Check session status](#check-session-status)
 
@@ -39775,7 +39897,7 @@ STATUS;
 LIST MODULES;
 
 ```
-## [See Also](#see-also-128)
+## [See Also](#see-also-129)
 
 [OPEN PROJECT](#open-project), [CLOSE PROJECT](#close-project), [SET](#set-1)
 
@@ -43984,7 +44106,7 @@ authoring this is the difference between one cheap turn and dozens of expensive
 ones — and it is why, even though a script “costs” ~60 tool calls, running it
 *through mxcli* keeps that cost out of the model’s context.
 
-## [See also](#see-also-129)
+## [See also](#see-also-130)
 
 - [Connecting to a Running Studio Pro (MCP)](#connecting-to-a-running-studio-pro-mcp) — how to set up
   the connection and run scripts against a live model.
