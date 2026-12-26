@@ -1,8 +1,8 @@
 # mxcli Documentation — Full Reference
 
 Source:    https://www.mxcli.org/print.html
-Version:   mxcli v0.39.0 @ f3af6f0
-Generated: 2026-12-25T08:29:34Z
+Version:   mxcli v0.39.0 @ 44501a3
+Generated: 2026-12-26T08:04:10Z
 
 ---
 
@@ -8746,6 +8746,13 @@ first leaves the top corner, the second the right, the third the bottom).
 would not produce it on its own. A flow written without annotations describes
 without them. A statement placed by hand keeps its `@position`, and the
 statements the layout places after it follow from it without one.
+
+A line Studio Pro draws with right angles (an orthogonal line, Mendix 10.16 and
+later) describes as `@curve(orthogonal)`, or `@curve(orthogonal: (525, 281))`
+when segments of it were dragged, and `create` writes it back as an orthogonal
+line. The flows out of the start event and out of a merge have no statement to
+carry the annotation, so they are drawn orthogonally when the flows around them
+are.
 
 `DESCRIBE MICROFLOW … WITH LAYOUT` (and `DESCRIBE NANOFLOW … WITH LAYOUT`)
 states the whole layout instead: `@start`, every `@position`, and an `@anchor`
