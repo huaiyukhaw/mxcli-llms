@@ -2,7 +2,7 @@
 
 > CLI tool and MDL (Mendix Definition Language) for reading, querying, and modifying Mendix application projects headlessly. Designed primarily for AI coding agents (Claude Code, Cursor, GitHub Copilot) and CI/CD pipelines.
 
-Version: mxcli v0.39.0 @ e3ea479 | Generated: 2026-12-28T09:15:15Z
+Version: mxcli v0.39.0 @ f2ebe1e | Generated: 2026-12-29T09:00:57Z
 
 Full content (entire book, single page): https://huaiyukhaw.github.io/mxcli-llms/llms-full.txt
 
@@ -283,6 +283,7 @@ instead of restating it. The items are addressed by…
 contract), so the project builds without the service…
 - [Integration Statements](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/index.md): Statements for managing JSON structures, import mappings, export mappings, and data transformers.
 - [CREATE JSON STRUCTURE](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-json-structure.md)
+- [CREATE XML SCHEMA](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-xml-schema.md)
 - [CREATE MESSAGE DEFINITION COLLECTION](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-message-definition-collection.md)
 - [CREATE MESSAGE DEFINITION](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-message-definition.md)
 - [CREATE IMPORT MAPPING](https://huaiyukhaw.github.io/mxcli-llms/pages/reference/integration/create-import-mapping.md)

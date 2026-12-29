@@ -1,3 +1,7 @@
+## 2026-12-29 -- mxcli v0.39.0 @ f2ebe1e
+- +406 / -215 lines
+- Sections changed: Build and boot the app, and load pages in a browser, [CREATE XML SCHEMA](#create-xml-schema), [Customizing Skills](#customizing-skills), [Description](#description-53), [Description](#description-54), [Description](#description-55), [Description](#description-56), [Description](#description-57) (+197 more)
+
 ## 2026-12-25 -- mxcli v0.39.0 @ f3af6f0
 - +285 / -163 lines
 - Sections changed: [CREATE AUTHENTICATION](#create-authentication), [Catalog](#catalog), [Convention Rules](#convention-rules), [Description](#description-58), [Description](#description-59), [Description](#description-60), [Description](#description-61), [Description](#description-62) (+162 more)
