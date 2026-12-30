@@ -1,3 +1,7 @@
+## 2026-12-30 -- mxcli v0.39.0 @ 6bb563c
+- +56 / -6 lines
+- Sections changed: [Ad-hoc Sub-Processes](#ad-hoc-sub-processes), [Feature Availability Matrix](#feature-availability-matrix), [Full Refresh Tables](#full-refresh-tables), [The report line](#the-report-line), [What the skill does once it takes over](#what-the-skill-does-once-it-takes-over)
+
 ## 2026-12-29 -- mxcli v0.39.0 @ f2ebe1e
 - +406 / -215 lines
 - Sections changed: Build and boot the app, and load pages in a browser, [CREATE XML SCHEMA](#create-xml-schema), [Customizing Skills](#customizing-skills), [Description](#description-53), [Description](#description-54), [Description](#description-55), [Description](#description-56), [Description](#description-57) (+197 more)
