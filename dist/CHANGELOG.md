@@ -1,3 +1,7 @@
+## 2026-12-31 -- mxcli v0.39.0 @ 1dcace7
+- +185 / -6 lines
+- Sections changed: [MDL Quick Reference](#mdl-quick-reference), [Convention Rules](#convention-rules), [Exit codes](#exit-codes-1), [Project Organization](#project-organization), [Rule Categories](#rule-categories), [Security Rules](#security-rules), [The journeys stage](#the-journeys-stage), [The test stage](#the-test-stage) (+2 more)
+
 ## 2026-12-30 -- mxcli v0.39.0 @ 6bb563c
 - +56 / -6 lines
 - Sections changed: [Ad-hoc Sub-Processes](#ad-hoc-sub-processes), [Feature Availability Matrix](#feature-availability-matrix), [Full Refresh Tables](#full-refresh-tables), [The report line](#the-report-line), [What the skill does once it takes over](#what-the-skill-does-once-it-takes-over)
